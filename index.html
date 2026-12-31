@@ -1,0 +1,2156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="putih">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jigsaw Puzzle Game</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231F4E8C'/%3E%3Cpath d='M6 11h6.5a3.6 3.6 0 1 1 5 0H23v5.5a3.6 3.6 0 1 1 0 5V27H6z' fill='%23fff'/%3E%3C/svg%3E">
+
+<style>
+@font-face {
+  font-family: 'Manrope';
+  src: url('Asset/Font/Manrope/Manrope-VariableFont_wght.ttf') format('truetype');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('Asset/Font/Inter/Inter-VariableFont_opsz,wght.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+/* Tiga tema. Dipasang di <html data-theme>, dan dipakai juga oleh contoh warna di jendela Theme. */
+[data-theme=kayu] { --lamp: rgba(255,226,170,.26); --hi: #F0BE5E; --wall: #3A281E; --band: #24170F; --sheet: #4E3829; --panel: #4E3829; --frame: #B98946; --paper: #F3EADB; --soft: #CDBBA6; --line: #6E5645; --board: #2C1E16; --cell: #4A3528; --brass: #E0A33A; --goink: #1E1712; --edge: rgba(243,234,219,.6); --dim: 20,13,9; color-scheme: dark; }
+[data-theme=biru] { --lamp: rgba(214,226,255,.2); --hi: #F0C766; --wall: #1C2A44; --band: #111A2B; --sheet: #283A5A; --panel: #283A5A; --frame: #C39A48; --paper: #F2EDE2; --soft: #B9C3D4; --line: #465A7D; --board: #141F33; --cell: #2A3B5A; --brass: #E3B04B; --goink: #141F33; --edge: rgba(242,237,226,.6); --dim: 10,16,28; color-scheme: dark; }
+[data-theme=putih] { --lamp: rgba(255,255,255,.85); --hi: #1F4E8C; --wall: #F3F3EF; --band: #CDD1C9; --sheet: #FFFFFF; --panel: #E1E2DC; --frame: #2A2622; --paper: #1F2328; --soft: #575D63; --line: #BFC2BB; --board: #E6E7E1; --cell: #CDD0C8; --brass: #1F4E8C; --goink: #FFFFFF; --edge: rgba(31,35,40,.45); --dim: 31,35,40; color-scheme: light; }
+:root {
+--card: #F6F1E6;
+--ink: #1E1C18;
+/* Nama lama dipakai layar main, dialog, dan layar selesai. Isinya mengikuti tema. */
+--color-bg-primary: var(--wall);
+--color-bg-secondary: var(--board);
+--color-surface: var(--sheet);
+--color-text-primary: var(--paper);
+--color-text-secondary: var(--soft);
+--color-accent: var(--brass);
+--color-accent-hover: var(--brass);
+--color-border: var(--line);
+--color-success: #46652C;
+--spacing-unit: 8px;
+--shadow-sm: 0 2px 4px rgba(58, 49, 40, 0.08);
+--shadow-md: 0 4px 12px rgba(58, 49, 40, 0.12);
+--shadow-lg: 0 8px 24px rgba(58, 49, 40, 0.16);
+--color-border-dark: #2E2A24;
+--radius-sm: 4px;
+--radius-md: 8px;
+--radius-lg: 16px;
+  --font-display: 'Manrope', 'Inter', system-ui, sans-serif;
+  --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-data: 'Inter', system-ui, sans-serif;
+}
+@supports (color: color-mix(in srgb, red, red)) { :root { --color-accent-hover: color-mix(in srgb, var(--brass) 85%, var(--paper)); } }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { background: var(--wall); }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+/* Kartu terang di atas layar: warnanya sama di semua tema */
+.pause-content, .dialog-content, .theme-card { --color-surface: var(--card); --color-bg-secondary: #E4DAC6; --color-text-primary: var(--ink); --color-text-secondary: #57524A; --color-border: #CFC6B3; color: var(--ink); color-scheme: light; }
+:is(.pause-content, .dialog-content, .theme-card) :focus-visible { outline-color: var(--ink); }
+body {
+font-family: var(--font-ui);
+background-color: var(--color-bg-primary);
+color: var(--color-text-primary);
+-webkit-tap-highlight-color: transparent;
+line-height: 1.6;
+min-height: 100vh;
+}
+h1, h2, h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+button { font-family: inherit; cursor: pointer; border: none; }
+.screen { display: none; min-height: 100vh; padding: 24px; opacity: 0; }
+.screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; animation: screenFadeIn 0.4s ease forwards; }
+@keyframes screenFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Halaman awal */
+.home { min-height: 0; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); overflow-x: clip; } /* clip: lukisan yang sedang bergeser tidak melebarkan halaman */
+.home.active { display: block; }
+html:has(.home.active) { scrollbar-gutter: stable; }
+/* Bingkai itch.io mematikan gulir jendela, jadi di dalam bingkai halaman awal bergulir di body */
+.framed:has(.home.active) { overflow: hidden; scrollbar-gutter: auto; }
+.framed:has(.home.active) body { height: 100vh; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; }
+.home-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-bottom: 12px; }
+.home-top h1 { font-size: clamp(19px, 5.5vw, 24px); line-height: 1.2; }
+.home-actions { display: flex; grid-area: 1 / -2; }
+.home-actions button { min-width: 44px; min-height: 44px; padding-left: 16px; background: none; color: inherit; font-size: 15px; }
+.home-actions button:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* Lanjutkan: di bawah judul, hanya kalau ada permainan yang tersimpan */
+#btnContinue { grid-area: 2 / 1 / auto / -1; margin-top: 8px; padding: 8px 16px; text-align: left; }
+#btnContinue b, #btnContinue small { display: block; font-size: 15px; font-weight: 600; line-height: 20px; }
+#btnContinue small { font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+@media (min-width: 560px) { #btnContinue { justify-self: start; width: auto; padding-right: 40px; } }
+@media (min-width: 1200px) { /* di sebelah judul, supaya lukisan tetap besar di jendela laptop yang pendek */
+.home-top { grid-template-columns: auto 1fr auto; }
+#btnContinue { grid-area: 1 / 2; margin: 0 0 0 24px; }
+}
+/* Lebar tiap lukisan dan tinggi barisnya (--h) dihitung di layoutGallery */
+.gallery { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 10px; }
+.painting { flex: none; min-width: 0; background: none; color: inherit; text-align: left; }
+.painting img, .photo-add, .photo-missing { display: block; width: 100%; height: var(--h, 100px); border-radius: 3px; }
+.painting img { object-fit: cover; transition: opacity 0.15s; }
+.painting:hover img { opacity: 0.85; }
+/* Selama gerakan berlangsung saja: gambar disiapkan di kartu grafis, supaya geraknya mulus */
+.home.moving :is(.painting, .painting > *, .home-top > *, .painting-panel) { will-change: transform, opacity; backface-visibility: hidden; }
+.painting .cap { display: block; }
+.painting b, .painting small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 18px; }
+.painting b { margin-top: 6px; font-weight: 600; letter-spacing: -0.015em; }
+.painting small { color: var(--soft); white-space: nowrap; }
+.photo-add, .photo-missing { display: grid; place-items: center; border: 1px solid var(--line); color: var(--soft); font-size: 13px; line-height: 1.3; text-align: center; overflow: hidden; }
+.photo-add svg { width: 24px; height: 24px; }
+.painting.selected :is(img, .photo-add, .photo-missing) { outline: 2px solid var(--brass); outline-offset: 3px; }
+
+/* Panel lukisan. HP: muncul dari bawah, sisanya gelap. */
+.painting-panel, .panel-backdrop { display: none; position: fixed; z-index: 40; }
+.panel-backdrop { inset: 0; background: rgba(var(--dim), 0.6); touch-action: none; }
+.painting-panel { inset: auto 0 0; max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; background: var(--sheet); border-radius: 10px 10px 0 0; }
+.home.open .panel-backdrop, .home.open .painting-panel, .painting-panel.leaving { display: block; }
+.painting-panel.leaving { pointer-events: none; }
+.home.open .painting-panel { animation: panelUp 0.22s ease-out; }
+@keyframes panelUp { from { transform: translateY(40%); opacity: 0; } }
+.panel-cover { position: relative; height: 206px; height: clamp(52px, 92dvh - 272px, 206px); background: var(--band); }
+.panel-frame { position: absolute; inset: 0; width: fit-content; height: fit-content; margin: auto; padding: 7px; background: #FBF8F0; border: 5px solid var(--frame); outline: 1px solid rgba(0,0,0,0.35); outline-offset: -5px; box-shadow: 0 10px 18px rgba(0,0,0,0.35), 0 2px 4px rgba(0,0,0,0.3); }
+.panel-frame img { display: block; }
+.panel-frame canvas { position: absolute; left: 7px; top: 7px; pointer-events: none; }
+#btnPanelClose { position: absolute; right: 4px; top: 4px; width: 44px; height: 44px; display: grid; place-items: center; background: none; color: var(--paper); }
+#btnPanelClose svg { width: 20px; height: 20px; }
+.panel-info { padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+.panel-info h2 { font-size: 24px; line-height: 1.2; }
+.panel-info p { color: var(--soft); font-size: 14px; line-height: 1.5; }
+.panel-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.panel-levels button { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 12px; background: none; border: 1px solid var(--line); border-radius: 4px; color: inherit; font-size: 14px; font-weight: 500; transition: background 0.15s, border-color 0.15s; }
+.panel-levels b { min-width: 25px; font: 700 20px var(--font-display); font-variant-numeric: tabular-nums; }
+.panel-levels button:hover { border-color: var(--paper); }
+.panel-levels button[aria-pressed=true] { background: var(--paper); border-color: var(--paper); color: var(--sheet); font-weight: 600; }
+.btn-go { display: block; width: 100%; min-height: 48px; margin-top: 14px; background: var(--brass); border-radius: 4px; color: var(--goink); font-size: 16px; font-weight: 600; text-align: center; }
+/* Layar sangat pendek: isi panel menggulung, tombol Play tetap terlihat */
+.panel-info .btn-go { position: sticky; bottom: 12px; }
+/* Selama panel HP terbuka, halaman di belakangnya diam */
+@media (max-width: 759px), (max-height: 500px) { html:has(.home.open), .framed:has(.home.open) body { overflow: hidden; } }
+/* HP miring: gambar di kiri, pilihan level di kanan, supaya tombol Play langsung terlihat */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+.home { padding-top: 12px; }
+.home.open .painting-panel, .painting-panel.leaving { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); }
+.panel-cover { height: auto; }
+.panel-info { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+.panel-info h2 { font-size: 20px; }
+.panel-levels { margin-top: 10px; }
+.panel-levels button { min-height: 44px; }
+.panel-info .btn-go { min-height: 44px; margin-top: 10px; }
+}
+/* Tablet dan laptop: panel di kiri, galeri menyempit dan tetap bisa ditekan. Ukurannya sama dengan sideMode di JavaScript. */
+@media (min-width: 760px) and (min-height: 501px) {
+.home { padding: 32px max(28px, calc((100vw - 1440px) / 2)); }
+.home.active { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: 100vh; min-height: 100dvh; }
+.home-top { margin-bottom: 20px; }
+.home-top h1 { font-size: clamp(21px, calc((100vw - 575px) / 8.6), 32px); } /* satu baris bersama dua tombol, juga saat panel terbuka */
+.gallery { gap: 20px 16px; }
+.home.open { grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: start; }
+.home.open .panel-backdrop { display: none; }
+.home.open .painting-panel { animation: none; }
+#galleryArea { position: relative; z-index: 1; }
+.home .painting-panel { position: sticky; inset: auto; top: 20px; z-index: 0; max-height: calc(100dvh - 40px); border-radius: 6px; box-shadow: 0 1px 0 var(--line), 0 8px 24px rgba(0,0,0,0.14); }
+.panel-cover { height: min(300px, 100dvh - 360px); }
+.panel-info { padding: 18px 20px 20px; }
+.panel-levels button { padding: 0 9px; gap: 7px; }
+}
+
+/* Jendela Theme */
+#themeDialog, #recordsDialog, #shareDialog { width: min(340px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); margin: auto; border: 0; border-radius: 4px; background: var(--card); overflow: auto; }
+#themeDialog:not([open]), #recordsDialog:not([open]), #shareDialog:not([open]) { display: none; }
+#themeDialog::backdrop, #recordsDialog::backdrop, #shareDialog::backdrop { background: rgba(var(--dim, 20,13,9), 0.8); }
+.theme-card { padding: 20px; }
+.theme-card h2 { font-size: 22px; margin-bottom: 4px; }
+.theme-card p { margin-bottom: 12px; color: var(--color-text-secondary); font-size: 14px; }
+.theme-choice { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; background: none; border-top: 1px solid var(--color-border); color: inherit; font-size: 16px; font-weight: 600; text-align: left; }
+.theme-choice i { width: 48px; height: 32px; border: 1px solid #8A8272; border-radius: 3px; background: linear-gradient(90deg, var(--wall) 70%, var(--brass) 70%); }
+.theme-choice small { display: none; margin-left: auto; color: var(--color-text-secondary); font-size: 14px; font-weight: 400; }
+.theme-choice[aria-pressed=true] small { display: block; }
+
+.records-list { list-style: none; }
+.records-list li { display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid var(--color-border); font-size: 16px; font-variant-numeric: tabular-nums; }
+.records-list b { flex: 1; font-weight: 600; }
+.records-list span { color: var(--color-text-secondary); font-size: 14px; }
+
+/* Layar main: satu baris header, papan, dan tray. Tray di bawah, atau di kanan (ukurannya sama dengan sideTray di JavaScript). */
+:root { --tray-piece: 64px; }
+@media (max-width: 759px) and (orientation: portrait) { :root { --tray-piece: clamp(64px, calc((100vw - 64px) / 4), 92px); } }
+@media (min-width: 1600px) { :root { --tray-piece: 88px; } }
+.game-container { display: none; position: fixed; inset: 0; height: 100dvh; grid-template: 52px minmax(0, 1fr) auto / minmax(0, 1fr); overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.game-container.active { display: grid; }
+/* Selama bermain halaman tidak bergulir, dan usap ke bawah tidak memuat ulang halaman */
+html:has(#gameScreen.active) { overflow: hidden; }
+html:has(#gameScreen.active), html:has(#gameScreen.active) body { overscroll-behavior: contain; }
+.game-header { display: flex; justify-content: space-between; align-items: center; padding: 0 12px 0 20px; }
+.game-stat { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.game-stat small { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--soft); }
+.game-actions { display: flex; align-items: center; gap: 4px; }
+.game-actions button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 10px; background: none; border-radius: 4px; color: inherit; font-size: 15px; }
+.game-actions button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.game-actions button[aria-pressed=true] { background: var(--panel); box-shadow: inset 0 -3px var(--brass); }
+.game-actions button:disabled { opacity: 0.4; cursor: default; text-decoration: none; }
+/* HP: tombolnya ikon saja. HP tegak: juga rapat, supaya tetap satu baris dengan waktu dan langkah. */
+@media (max-width: 599px), (orientation: landscape) and (max-height: 500px) { .game-actions span { display: none; } }
+@media (max-width: 599px) {
+.game-header { padding: 0 8px 0 16px; }
+.game-stat small { margin-left: 4px; }
+.game-actions { gap: 0; }
+}
+@media (max-width: 359px) { .game-stat small { display: block; margin: 0; font-size: 12px; line-height: 1.2; } } /* layar sangat sempit: langkah di bawah waktu */
+.game-area { position: relative; min-width: 0; min-height: 0; }
+.puzzle-board-container { position: absolute; inset: 0; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+.puzzle-board-container.zoomed { cursor: grab; }
+.puzzle-board { position: absolute; background: var(--board); box-shadow: 0 0 0 1px var(--brass); }
+/* Garis kotak punya lapisan sendiri, supaya bayangan lukisan ada di belakangnya. Ukurannya diatur di renderPuzzle. */
+.puzzle-board::after { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--cell) 1px, transparent 1px), linear-gradient(90deg, var(--cell) 1px, transparent 1px); background-size: inherit; }
+.board-guide { display: none; position: absolute; width: 100%; height: 100%; opacity: 0.18; pointer-events: none; }
+.puzzle-board.guided .board-guide { display: block; }
+.btn-zoom-reset { position: absolute; right: 12px; bottom: 12px; z-index: 5; min-height: 44px; padding: 0 14px; background: var(--sheet); border: 1px solid var(--line); border-radius: 4px; color: inherit; font-size: 14px; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
+.btn-zoom-reset:hover { border-color: var(--paper); }
+.btn-zoom-reset[hidden], .reference-window[hidden], .game-actions button[hidden], #btnContinue[hidden] { display: none; }
+.puzzle-piece { position: absolute; display: block; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.puzzle-piece.dragging { filter: drop-shadow(0 8px 16px rgba(0,0,0,0.3)); pointer-events: none; }
+html:has(> body > .puzzle-piece.dragging) * { cursor: grabbing !important; }
+.puzzle-piece.placed { cursor: default; pointer-events: none; }
+.puzzle-piece.lifted { visibility: hidden; }
+/* Tray di bawah papan: jumlah kolom dan tingginya dihitung di renderPuzzle */
+.pieces-tray { display: grid; grid-template-columns: repeat(var(--tray-cols, 4), var(--tray-piece)); grid-auto-rows: var(--tray-piece); place-items: center; justify-content: space-between; align-content: start; gap: 8px; height: var(--tray-height, calc(2.5 * var(--tray-piece) + 40px)); padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: var(--panel); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; touch-action: pan-y; }
+/* Usap ke atas atau ke bawah menggulung. Tahan, atau tarik ke samping, mengangkat kepingan (lihat handleDragStart) */
+#piecesTray .puzzle-piece { position: static; max-width: 100%; max-height: var(--tray-piece); touch-action: pan-y; }
+@media (min-width: 900px), (orientation: landscape) and (max-height: 500px) {
+.game-container { grid-template: 52px minmax(0, 1fr) / minmax(0, 1fr) calc(3 * var(--tray-piece) + 72px); }
+.game-header { grid-column: 1 / -1; }
+.pieces-tray { grid-template-columns: repeat(3, var(--tray-piece)); justify-content: center; height: auto; padding: 12px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+.game-container { grid-template: 44px minmax(0, 1fr) / minmax(0, 1fr) 168px; }
+.pieces-tray { grid-template-columns: repeat(2, var(--tray-piece)); }
+}
+#piecesTray.no-scroll .puzzle-piece { touch-action: none; } /* semua kepingan sudah tampak: tarikan ke arah mana pun mengangkat */
+#piecesTray.edges-only .puzzle-piece:not(.edge) { display: none; }
+/* Petunjuk di layar sentuh, hilang sendiri setelah 5 detik atau setelah kepingan pertama diangkat (markTrayScroll) */
+.tray-hint { position: absolute; left: 50%; bottom: 12px; z-index: 4; padding: 10px 14px; transform: translateX(-50%); background: var(--paper); border-radius: 99px; box-shadow: 0 4px 12px rgba(0,0,0,0.25); color: var(--wall); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; pointer-events: none; animation: hintOut 5s ease-in forwards; }
+.puzzle-board-container.zoomed ~ .tray-hint { display: none; }
+@keyframes hintOut { 0%, 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* Jendela Reference: ukuran dan tempatnya diatur di renderPuzzle, bisa digeser pemain */
+.reference-window { position: absolute; z-index: 10; overflow: hidden; background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 26px rgba(0,0,0,0.4); touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; animation: referenceIn 0.18s ease-out; }
+@keyframes referenceIn { from { transform: scale(0.92); opacity: 0; } }
+.reference-window img { display: block; width: 100%; }
+.reference-top { display: flex; justify-content: space-between; align-items: center; height: 36px; padding-left: 10px; color: var(--soft); font-size: 13px; }
+.reference-top button { display: grid; place-items: center; width: 44px; height: 36px; background: none; color: var(--paper); }
+.reference-top svg { width: 18px; height: 18px; }
+
+/* Layar selesai: lukisan dalam bingkai di bawah lampu galeri, keterangannya di samping atau di bawah */
+.finish { display: none; position: fixed; inset: 0; overflow: auto; background: var(--band); }
+[data-theme=putih] .finish { --soft: #4A5056; } /* dinding di bagian yang gelap butuh teks lebih gelap */
+.finish.active { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 22px; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
+.finish::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75vmax 62vmax at var(--lamp-x, 50%) var(--lamp-y, 30%), var(--lamp), transparent 70%); animation: finishLamp 1s ease-out backwards; }
+.finish-frame { position: relative; padding: 12px; background: #FBF8F0; border: 9px solid var(--frame); outline: 1px solid rgba(0,0,0,0.35); outline-offset: -9px; box-shadow: 0 26px 50px rgba(0,0,0,0.45), 0 4px 10px rgba(0,0,0,0.35); animation: finishHang 0.6s ease-out backwards; }
+.finish-frame img { display: block; }
+.finish-frame canvas { position: absolute; left: 12px; top: 12px; opacity: 0; pointer-events: none; animation: finishCuts 1.2s 0.4s ease-in-out backwards; }
+.finish-plate { position: relative; width: min(400px, 100%); animation: finishPlate 0.45s 1.5s ease-out backwards; }
+@keyframes finishLamp { from { opacity: 0; } }
+@keyframes finishHang { from { transform: scale(0.95); } }
+@keyframes finishCuts { from { opacity: 1; } }
+@keyframes finishPlate { from { transform: translateY(14px); opacity: 0; } }
+.finish-plate h1 { font-size: 30px; line-height: 1.2; }
+.finish-plate p { color: var(--soft); line-height: 1.5; }
+.finish-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 10px 0 2px; }
+.finish-time b { font: 700 48px/1.1 var(--font-data); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.finish-time span { color: var(--hi); font-weight: 600; }
+.finish-plate .finish-numbers { font-size: 15px; font-variant-numeric: tabular-nums; }
+.finish-actions { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); gap: 8px; margin-top: 8px; }
+.finish-actions button { min-height: 46px; padding: 0 8px; background: none; border: 1px solid var(--line); border-radius: 4px; color: inherit; font-size: 14px; font-weight: 500; }
+.finish-actions button:hover { border-color: var(--paper); }
+@media (min-width: 900px), (orientation: landscape) and (max-height: 500px) {
+.finish.active { --lamp-x: 36%; --lamp-y: 42%; grid-template-columns: auto minmax(260px, 400px); justify-content: center; align-items: center; gap: clamp(28px, 5vw, 88px); }
+.finish-plate h1 { font-size: clamp(28px, 3vw, 44px); }
+}
+@media (min-width: 900px) and (min-height: 600px) { .finish-time b { font-size: 64px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+.finish.active { padding: 12px 20px; }
+.finish-plate h1 { font-size: 22px; }
+.finish-time { margin: 2px 0; }
+.finish-time b { font-size: 34px; }
+.finish-plate .btn-go { margin-top: 8px; }
+}
+
+/* Jendela Share: pratinjau di atas pilihan. Di layar yang lebih lebar, di sampingnya. */
+#shareDialog { width: min(400px, calc(100vw - 40px)); }
+.share-card img { display: block; width: min(100%, clamp(136px, (100dvh - 420px) * 0.8, 368px)); aspect-ratio: 4 / 5; margin: 10px auto 0; border-radius: 3px; }
+.share-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.btn-go.hidden + .share-links { margin-top: 14px; }
+.share-links a { flex: 1 1 90px; display: grid; place-items: center; min-height: 46px; border: 1px solid var(--color-border); border-radius: 4px; color: inherit; font-size: 14px; font-weight: 600; text-decoration: none; }
+.share-links a:hover { border-color: var(--ink); }
+.share-links #shareWhatsApp { background: #25D366; border-color: #25D366; color: #0B1F13; }
+.share-links #shareX { background: #000; border-color: #000; color: #FFF; }
+.share-links #shareFacebook { background: #0866FF; border-color: #0866FF; color: #FFF; }
+.share-links #shareSave { flex-basis: 100%; }
+.share-links a:not(#shareSave):hover { filter: brightness(1.12); }
+.share-card p { margin: 12px 0 0; }
+#btnShareClose { display: block; width: 100%; min-height: 44px; margin-top: 4px; background: none; color: inherit; font-size: 15px; font-weight: 500; }
+#btnShareClose:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (min-width: 620px) {
+#shareDialog { width: min(680px, calc(100vw - 40px)); }
+.share-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 24px; }
+.share-card img { grid-row: 1 / 3; width: auto; height: min(440px, 100dvh - 80px); margin: 0; }
+.share-card h2 { align-self: end; margin: 0; }
+.share-choices { align-self: start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+*, ::before, ::after {
+animation-duration: 0.01ms !important;
+animation-delay: 0s !important;
+animation-iteration-count: 1 !important;
+transition-duration: 0.01ms !important;
+scroll-behavior: auto !important;
+}
+.tray-hint { animation-duration: 5s !important; } /* petunjuk harus sempat dibaca */
+}
+.pause-overlay { display: none; position: fixed; inset: 0; padding: 20px; background: rgba(var(--dim), 0.8); z-index: 99999; align-items: center; justify-content: center; }
+.pause-overlay.active { display: flex; animation: pauseFadeIn 0.3s ease; }
+@keyframes pauseFadeIn { from { opacity: 0; } to { opacity: 1; } }
+.pause-content { width: min(340px, 100%); max-height: 100%; padding: 20px; overflow: auto; background: var(--color-surface); border-radius: 4px; }
+.pause-content h2 { margin-bottom: 4px; font-size: 22px; }
+.pause-content p { margin-bottom: 12px; color: var(--color-text-secondary); font-size: 14px; font-variant-numeric: tabular-nums; }
+.pause-levels button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 50px; background: none; border-top: 1px solid var(--color-border); color: inherit; font-size: 16px; font-weight: 600; }
+.pause-levels button:last-child { border-bottom: 1px solid var(--color-border); }
+.pause-levels small { color: var(--color-text-secondary); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.pause-levels button:hover, .pause-more button:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* level yang sedang dimainkan */
+.pause-levels button[aria-current=true] { cursor: default; text-decoration: none; }
+.pause-levels button[aria-current=true] span::before { content: "\2713"; margin-right: 8px; }
+.pause-content .btn-go { position: sticky; bottom: 0; }
+.pause-more { display: flex; flex-wrap: wrap; margin-top: 8px; }
+.pause-more button { flex: 1 0 auto; min-height: 44px; background: none; color: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; }
+.pause-more button:nth-child(-n+2) { flex-basis: 50%; }
+.pause-more button:last-child { flex-basis: 100%; }
+/* Layar pendek (HP miring): pilihan level di samping tombol, supaya semuanya terlihat */
+@media (max-height: 500px) and (min-width: 560px) {
+.pause-content { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto 1fr; column-gap: 24px; width: min(640px, 100%); }
+.pause-levels { grid-column: 2; grid-row: 1 / -1; }
+.pause-levels button { min-height: 46px; }
+.pause-content .btn-go { margin-top: 0; }
+}
+.hidden { display: none !important; }
+
+/* Dialog styles */
+#dialogOverlay {
+	position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+	background: rgba(var(--dim), 0.8); backdrop-filter: blur(3px);
+	z-index: 100000; display: none; align-items: center; justify-content: center;
+	padding: 24px; box-sizing: border-box;
+}
+#dialogOverlay.active { display: flex; animation: pauseFadeIn 0.2s ease; }
+.dialog-content {
+	background: var(--color-surface); border-radius: var(--radius-lg);
+	box-shadow: var(--shadow-lg); max-width: 480px; width: 100%;
+	padding: 32px; text-align: center;
+}
+.dialog-content h3 {
+	font-family: var(--font-display); font-size: 1.5rem; font-weight: 700;
+	color: var(--color-text-primary); margin-bottom: 16px;
+}
+.dialog-content p {
+	font-family: var(--font-ui); font-size: 1rem; color: var(--color-text-secondary);
+	margin-bottom: 24px; line-height: 1.6;
+}
+.dialog-actions { display: flex; gap: 16px; justify-content: center; margin-top: 24px; }
+.btn-dialog {
+	font-family: var(--font-ui); padding: 12px 28px; border-radius: var(--radius-md);
+	font-size: 1rem; font-weight: 600; border: none; cursor: pointer;
+	transition: all 0.2s ease;
+}
+.btn-dialog.confirm { background: var(--color-accent); color: var(--goink); }
+.btn-dialog.confirm:hover { background: var(--color-accent-hover); transform: translateY(-2px); }
+.btn-dialog.cancel { background: var(--color-bg-secondary); color: var(--color-text-primary); }
+.btn-dialog.cancel:hover { background: var(--color-border); transform: translateY(-2px); }
+@media (max-width: 768px) {
+	.dialog-content { padding: 24px; }
+	.dialog-actions { flex-direction: column; gap: 12px; }
+}
+</style>
+<script>
+// Tema terakhir dipasang sebelum halaman digambar, supaya warnanya tidak berkedip
+try { const saved = localStorage.getItem('jigsawTheme'); if (saved === 'kayu' || saved === 'biru') document.documentElement.dataset.theme = saved; } catch (e) {}
+if (self !== top) document.documentElement.classList.add('framed');
+// Bahasa juga: pilihan pemain, atau bahasa utama perangkat ('in' = kode lama untuk Indonesia). Teksnya dipasang oleh setLanguage.
+document.documentElement.lang = /^(id|in)\b/i.test(navigator.language) ? 'id' : 'en';
+try { const saved = localStorage.getItem('jigsawLang'); if (saved === 'id' || saved === 'en') document.documentElement.lang = saved; } catch (e) {}
+</script>
+</head>
+<body>
+<div id="imageSelectionScreen" class="screen home active">
+<div class="panel-backdrop" id="panelBackdrop"></div>
+<div class="painting-panel" id="paintingPanel" role="dialog" aria-labelledby="panelTitle">
+<div class="panel-cover">
+<div class="panel-frame">
+<img id="panelImage" alt="">
+<canvas id="panelCuts" aria-hidden="true"></canvas>
+</div>
+<button type="button" id="btnPanelClose" data-label="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+</div>
+<div class="panel-info">
+<h2 id="panelTitle"></h2>
+<p id="panelArtist"></p>
+<div class="panel-levels" id="panelLevels" role="group" data-label="pieceCount"></div>
+<button type="button" class="btn-go" id="btnPlay" data-text="play"></button>
+</div>
+</div>
+<div id="galleryArea">
+<div class="home-top">
+<h1 data-text="choosePainting"></h1>
+<button type="button" class="btn-go" id="btnContinue" hidden></button>
+<div class="home-actions">
+<button type="button" id="btnLanguage" data-text="otherLanguage"></button>
+<button type="button" id="btnTheme" data-text="theme"></button>
+</div>
+</div>
+<div class="gallery" id="gallery"></div>
+<input type="file" id="uploadInput" accept="image/*" hidden>
+</div>
+</div>
+<div id="gameScreen" class="game-container">
+<div class="game-header">
+<div class="game-stat"><span id="timerDisplay">00:00</span> <small id="movesDisplay"></small></div>
+<div class="game-actions">
+<button type="button" id="btnReference" aria-pressed="false" data-label="referencePicture"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5H5.5A1.5 1.5 0 0 0 4 6.5v12A1.5 1.5 0 0 0 5.5 20h12a1.5 1.5 0 0 0 1.5-1.5V13"/><path d="M4.5 17.5l4-4.5 3 3 2-2 5 5"/><path d="M15 4h5v5M20 4l-6.5 6.5"/></svg><span data-text="reference"></span></button>
+<button type="button" id="btnGuide" aria-pressed="false" data-label="guidePicture"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5" stroke-dasharray="2.1 3.02" stroke-dashoffset="1"/><path d="M7 16l3.4-4 2.4 2.4 1.6-1.6L17 16"/></svg><span data-text="guide"></span></button>
+<button type="button" id="btnEdges" aria-pressed="false" data-label="edgesOnly"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.3 8.3h4.9a2.7 2.7 0 1 1 3.8 0h4.1v4.1a2.7 2.7 0 1 1 0 3.8v4.1H3.3z"/></svg><span data-text="edges"></span></button>
+<button type="button" id="btnPause" data-text="pause"></button>
+</div>
+</div>
+<div class="game-area" id="gameArea">
+<div class="puzzle-board-container">
+<div class="puzzle-board" id="puzzleBoard"></div>
+</div>
+<button type="button" class="btn-zoom-reset" id="btnZoomReset" data-text="resetZoom" hidden></button>
+<p class="tray-hint" id="trayHint" data-text="holdPiece" hidden></p>
+<div class="reference-window" id="referenceWindow" hidden>
+<div class="reference-top"><span data-text="reference"></span><button type="button" id="btnReferenceClose" data-label="closeReference"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<img id="referenceImage" data-alt="wholePainting" draggable="false">
+</div>
+</div>
+<div class="pieces-tray" id="piecesTray"></div>
+</div>
+<div id="pauseOverlay" class="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+<div class="pause-content">
+<h2 id="pauseTitle" data-text="paused"></h2>
+<p id="pauseInfo"></p>
+<div class="pause-levels" id="pauseLevels" role="group" data-label="changeLevel"></div>
+<button type="button" class="btn-go" id="btnResume" data-text="resume"></button>
+<div class="pause-more">
+<button type="button" id="btnPauseRestart" data-text="restart"></button>
+<button type="button" id="btnPauseRecords" data-text="leaderboard"></button>
+<button type="button" id="btnPauseLanguage" data-text="otherLanguage"></button>
+<button type="button" id="btnPauseTheme" data-text="theme"></button>
+<button type="button" id="btnPauseSound" data-text="soundOn"></button>
+<button type="button" id="btnPauseQuit" data-text="quitToAll"></button>
+</div>
+</div>
+</div>
+<div id="completionScreen" class="finish">
+<div class="finish-frame">
+<img id="finishImage" alt="">
+<canvas id="finishCuts" aria-hidden="true"></canvas>
+</div>
+<div class="finish-plate">
+<h1 id="finishTitle"></h1>
+<p id="finishArtist"></p>
+<div class="finish-time"><b id="finalTime"></b><span id="recordLabel"></span></div>
+<p class="finish-numbers" id="finishNumbers"></p>
+<button type="button" class="btn-go" id="btnNextPainting"></button>
+<div class="finish-actions">
+<button type="button" id="btnPlayAgain" data-text="playAgain"></button>
+<button type="button" id="btnShareDownload" data-text="share"></button>
+<button type="button" id="btnNewGame" data-text="allPaintings"></button>
+</div>
+</div>
+</div>
+<dialog id="recordsDialog" aria-labelledby="recordsTitle">
+<div class="theme-card">
+<h2 id="recordsTitle" data-text="leaderboard"></h2>
+<p id="recordsPuzzle"></p>
+<ol class="records-list" id="recordsList"></ol>
+<button type="button" class="btn-go" id="btnRecordsDone" data-text="done"></button>
+</div>
+</dialog>
+<dialog id="shareDialog" aria-labelledby="shareTitle">
+<div class="theme-card share-card">
+<h2 id="shareTitle" data-text="share"></h2>
+<img id="sharePreview" alt="">
+<div class="share-choices">
+<button type="button" class="btn-go" id="btnSharePicture" data-text="sharePicture"></button>
+<div class="share-links">
+<a id="shareWhatsApp" target="_blank" rel="noopener">WhatsApp</a>
+<a id="shareX" target="_blank" rel="noopener">X</a>
+<a id="shareFacebook" target="_blank" rel="noopener">Facebook</a>
+<a id="shareSave" data-text="savePicture"></a>
+</div>
+<p data-text="shareHint"></p>
+<button type="button" id="btnShareClose" data-text="close"></button>
+</div>
+</div>
+</dialog>
+<dialog id="themeDialog" aria-labelledby="themeTitle">
+<div class="theme-card">
+<h2 id="themeTitle" data-text="theme"></h2>
+<p data-text="themeNote"></p>
+<button type="button" class="theme-choice" data-set-theme="putih"><i data-theme="putih"></i><span data-text="whiteGallery"></span><small data-text="selected"></small></button>
+<button type="button" class="theme-choice" data-set-theme="kayu"><i data-theme="kayu"></i><span data-text="woodTable"></span><small data-text="selected"></small></button>
+<button type="button" class="theme-choice" data-set-theme="biru"><i data-theme="biru"></i><span data-text="midnightBlue"></span><small data-text="selected"></small></button>
+<button type="button" class="btn-go" id="btnThemeDone" data-text="done"></button>
+</div>
+</dialog>
+<script>
+// ---------- Teks: semua tulisan game ada di sini, kuncinya harus sama di kedua bahasa ----------
+// {n}, {time}, dan sejenisnya diganti nilainya. Tanda | memisahkan bentuk tunggal dan jamak: '{n} move|{n} moves'.
+// Di HTML: data-text = isi elemen, data-label = aria-label, data-alt = alt. Di JavaScript: t('moves', { n: 2 }).
+const TEXT = {
+  en: {
+    gameTitle: 'Jigsaw Puzzle Game', otherLanguage: 'Indonesia',
+    choosePainting: 'Choose a painting', theme: 'Theme', yourPhoto: 'Your photo', fromGallery: 'From gallery', imageMissing: 'Image not found',
+    level1: 'Beginner', level2: 'Intermediate', level3: 'Advanced', level4: 'Expert',
+    pieces: '{n} piece|{n} pieces', moves: '{n} move|{n} moves', points: '{n} point|{n} points',
+    pieceCount: 'Number of pieces', play: 'Play', close: 'Close', done: 'Done', cancel: 'Cancel', ok: 'OK',
+    reference: 'Reference', referencePicture: 'Reference picture', closeReference: 'Close reference', wholePainting: 'The whole painting',
+    guide: 'Guide', guidePicture: 'Guide: faint painting on the board', edges: 'Edges', edgesOnly: 'Edges: show edge pieces only',
+    holdPiece: 'Hold a piece to pick it up', resetZoom: 'Reset zoom',
+    pause: 'Pause', paused: 'Paused', resume: 'Continue', restart: 'Restart', changeLevel: 'Change level', quit: 'Quit', quitToAll: 'Quit to all paintings',
+    leaderboard: 'Leaderboard', noRecords: 'No records yet', soundOn: 'Sound: on', soundOff: 'Sound: off',
+    changeLevelAsk: 'Change level?', restartAsk: 'Restart puzzle?', startOver: 'Your time and progress will start over.',
+    quitAsk: 'Quit this puzzle?', progressLost: 'Your progress will be lost.', progressKept: 'Your progress is saved. You can continue any time.',
+    photoNotSaved: 'Puzzles from your own photo are not saved. Your progress will be lost.',
+    continueTitle: 'Continue {title}', placed: '{n} of {total} pieces placed',
+    newPuzzleAsk: 'Start a new puzzle?', saveReplaced: 'It replaces your saved puzzle: {title}, {placed}.', startNew: 'Start new',
+    pictureNotOpened: 'Picture not opened', chooseAnother: 'Please choose another one.',
+    paintingNotLoaded: 'Painting not loaded', checkConnection: 'Check your connection and try again.',
+    puzzleNotMade: 'Puzzle not created', tryAgain: 'Please try again.',
+    firstFinish: 'First finish', newBest: 'New best time', best: 'Best {time}',
+    next: 'Next: {title}', playAgain: 'Play again', allPaintings: 'All paintings',
+    share: 'Share', sharePicture: 'Share picture', savePicture: 'Save picture', sharePreview: 'Share picture of {title}',
+    shareHint: 'For Instagram or a story, save the picture first.',
+    shareText: 'I finished {name} ({level}) in {time}. Can you beat it?', myOwnPhoto: 'my own photo',
+    whiteGallery: 'White gallery', woodTable: 'Wood table', midnightBlue: 'Midnight blue', selected: 'Selected', themeNote: 'Your choice is kept on this device.'
+  },
+  id: {
+    gameTitle: 'Game Puzzle Jigsaw', otherLanguage: 'English',
+    choosePainting: 'Pilih lukisan', theme: 'Tema', yourPhoto: 'Fotomu', fromGallery: 'Dari galeri', imageMissing: 'Gambar tidak ditemukan',
+    level1: 'Pemula', level2: 'Menengah', level3: 'Mahir', level4: 'Ahli',
+    pieces: '{n} keping', moves: '{n} langkah', points: '{n} poin',
+    pieceCount: 'Jumlah keping', play: 'Main', close: 'Tutup', done: 'Selesai', cancel: 'Batal', ok: 'OK',
+    reference: 'Contoh', referencePicture: 'Gambar contoh', closeReference: 'Tutup contoh', wholePainting: 'Lukisan utuh',
+    guide: 'Bayangan', guidePicture: 'Bayangan: lukisan samar di papan', edges: 'Pinggir', edgesOnly: 'Pinggir: tampilkan kepingan tepi saja',
+    holdPiece: 'Tahan kepingan untuk mengangkat', resetZoom: 'Ukuran semula',
+    pause: 'Jeda', paused: 'Dijeda', resume: 'Lanjut', restart: 'Ulangi', changeLevel: 'Ganti level', quit: 'Keluar', quitToAll: 'Keluar ke semua lukisan',
+    leaderboard: 'Papan skor', noRecords: 'Belum ada skor', soundOn: 'Suara: nyala', soundOff: 'Suara: mati',
+    changeLevelAsk: 'Ganti level?', restartAsk: 'Ulangi puzzle?', startOver: 'Waktu dan kemajuanmu akan diulang.',
+    quitAsk: 'Keluar dari puzzle ini?', progressLost: 'Kemajuanmu akan hilang.', progressKept: 'Permainanmu disimpan. Kamu bisa melanjutkannya kapan saja.',
+    photoNotSaved: 'Puzzle dari fotomu tidak disimpan. Kemajuanmu akan hilang.',
+    continueTitle: 'Lanjutkan {title}', placed: '{n} dari {total} keping terpasang',
+    newPuzzleAsk: 'Mulai puzzle baru?', saveReplaced: 'Puzzle yang tersimpan akan diganti: {title}, {placed}.', startNew: 'Mulai baru',
+    pictureNotOpened: 'Gambar tidak bisa dibuka', chooseAnother: 'Pilih gambar lain.',
+    paintingNotLoaded: 'Lukisan gagal dimuat', checkConnection: 'Periksa internetmu, lalu coba lagi.',
+    puzzleNotMade: 'Puzzle gagal dibuat', tryAgain: 'Coba lagi.',
+    firstFinish: 'Selesai pertama', newBest: 'Waktu terbaik baru', best: 'Terbaik {time}',
+    next: 'Berikutnya: {title}', playAgain: 'Main lagi', allPaintings: 'Semua lukisan',
+    share: 'Bagikan', sharePicture: 'Bagikan gambar', savePicture: 'Simpan gambar', sharePreview: 'Gambar untuk dibagikan: {title}',
+    shareHint: 'Untuk Instagram atau story, simpan gambarnya dulu.',
+    shareText: 'Aku menyelesaikan {name} ({level}) dalam {time}. Bisa lebih cepat?', myOwnPhoto: 'fotoku sendiri',
+    whiteGallery: 'Galeri putih', woodTable: 'Meja kayu', midnightBlue: 'Biru malam', selected: 'Dipilih', themeNote: 'Pilihanmu disimpan di perangkat ini.'
+  }
+};
+
+let language = document.documentElement.lang; // dicatat sendiri, karena penerjemah di browser bisa mengubah lang halaman
+
+// Teks dalam bahasa yang dipilih. Kalau belum ada, versi Inggrisnya.
+function t(key, values = {}) {
+  const forms = (TEXT[language][key] || TEXT.en[key]).split('|');
+  return (values.n === 1 ? forms[0] : forms[forms.length - 1]).replace(/\{(\w+)\}/g, (place, name) => values[name]);
+}
+
+function textElement(tag, text) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  return element;
+}
+
+const LEVELS = {
+  1: { target: 9,  tol: 0.40 },
+  2: { target: 16, tol: 0.30 },
+  3: { target: 36, tol: 0.25 },
+  4: { target: 64, tol: 0.25 }
+};
+// w dan h = ukuran salinan main. id juga dipakai sebagai kunci papan skor, jadi jangan diganti.
+const PAINTINGS = [
+{ id: 'monalisa', title: 'Mona Lisa', artist: 'Da Vinci', file: 'mona-lisa.jpg', w: 1074, h: 1600 },
+{ id: 'starrynight', title: 'Starry Night', artist: 'Van Gogh', file: 'starry-night.jpg', w: 1600, h: 1247 },
+{ id: 'greatwave', title: 'Great Wave', artist: 'Hokusai', file: 'great-wave.jpg', w: 1600, h: 1104 },
+{ id: 'pearlearring', title: 'Pearl Earring', artist: 'Vermeer', file: 'girl-pearl-earring.jpg', w: 1351, h: 1600 },
+{ id: 'scream', title: 'The Scream', artist: 'Munch', file: 'the-scream.jpg', w: 1256, h: 1600 },
+{ id: 'birthofvenus', title: 'Birth of Venus', artist: 'Botticelli', file: 'birth-of-venus.jpg', w: 1600, h: 1005 },
+{ id: 'thekiss', title: 'The Kiss', artist: 'Klimt', file: 'the-kiss.jpg', w: 1594, h: 1600 },
+{ id: 'composition8', title: 'Composition 8', artist: 'Kandinsky', file: 'composition-8.jpg', w: 1600, h: 1087 },
+{ id: 'waterlilyreflections', title: 'Water Lilies', artist: 'Monet', file: 'water-lily-reflections.jpg', w: 1600, h: 754 },
+{ id: 'waterlilywillow', title: 'Weeping Willow', artist: 'Monet', file: 'water-lily-willow.jpg', w: 1309, h: 1215 },
+{ id: 'americangothic', title: 'American Gothic', artist: 'Wood', file: 'american-gothic.jpg', w: 1331, h: 1600 }
+];
+PAINTINGS.forEach(p => {
+  p.thumb = 'Asset/Images/small/' + p.file; // sisi terpanjang 600px
+  p.url = 'Asset/Images/play/' + p.file;    // sisi terpanjang 1600px
+});
+const GAME_URL = 'https://novavyr.itch.io/low-cortisol-puzzle'; // alamat halaman itch.io. Setelah diisi, alamatnya ikut dibagikan dan tombol Facebook muncul.
+const SNAP_THRESHOLD = 30;
+const BASE_PIECE_SIZE = 80;
+const DRAG_THRESHOLD = 6; // geseran sekecil ini masih dianggap ketukan, bukan seretan
+const HOLD_TIME = 180;    // milidetik jari menahan kepingan di tray sampai kepingannya terangkat
+const SAVE_KEY = 'jigsawGame'; // permainan yang tersimpan di perangkat ini
+let gameState = { painting: null, selectedImage: null, selectedImageUrl: null, selectedLevel: null, pieces: [], pieceWidth: 0, pieceHeight: 0, tabSize: 0, scale: 1, placedPieces: 0, totalPieces: 0, moves: 0, timer: 0, timerInterval: null, drag: null, hasLifted: false, gameId: 0, isPlaying: false, isPaused: false, zoomLevel: 1 };
+const screens = { imageSelection: document.getElementById('imageSelectionScreen'), game: document.getElementById('gameScreen'), completion: document.getElementById('completionScreen') };
+function showScreen(screenName) { Object.values(screens).forEach(s => s.classList.remove('active')); screens[screenName].classList.add('active'); if (screenName === 'imageSelection') fillContinue(); window.scrollTo(0, 0); document.body.scrollTo(0, 0); }
+function formatTime(seconds) { const mins = Math.floor(seconds / 60); const secs = seconds % 60; return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`; }
+function loadImage(url) { 
+    return new Promise((resolve, reject) => { 
+        const img = new Image(); 
+        img.onload = () => {
+            resolve(img);
+        }; 
+        img.onerror = () => {
+            console.error('Failed to load image (canvas):', url);
+            reject(new Error(`Failed to load image: ${url}`));
+        };
+        img.src = url; 
+    }); 
+}
+
+function handleImageError(imgElement) {
+    console.error('Failed to load image (thumbnail):', imgElement.src);
+    const message = textElement('span', t('imageMissing'));
+    message.className = 'photo-missing';
+    message.dataset.text = 'imageMissing';
+    imgElement.replaceWith(message);
+}
+
+// ---------- Halaman awal: lukisan dalam baris yang sama tinggi dan memenuhi lebar halaman ----------
+const sideMode = window.matchMedia('(min-width: 760px) and (min-height: 501px)'); // tablet dan laptop: panel di samping galeri
+const homeScreen = screens.imageSelection;
+const galleryTiles = [...PAINTINGS, { id: 'upload' }].map(p => {
+  const tile = document.createElement('button');
+  tile.type = 'button';
+  tile.className = 'painting';
+  tile.dataset.image = p.id;
+  tile.innerHTML = (p.file ? '<img alt="">' : '<span class="photo-add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>') + '<span class="cap"><b></b><small></small></span>';
+  const title = tile.querySelector('b'), artist = tile.querySelector('small');
+  if (p.file) {
+    title.textContent = p.title;
+    artist.textContent = p.artist;
+    const img = tile.querySelector('img');
+    img.addEventListener('error', () => handleImageError(img));
+    img.src = p.thumb;
+    tile.addEventListener('click', () => openPanel(p, tile));
+  } else {
+    title.dataset.text = 'yourPhoto';
+    artist.dataset.text = 'fromGallery';
+    tile.addEventListener('click', () => document.getElementById('uploadInput').click());
+  }
+  document.getElementById('gallery').appendChild(tile);
+  return tile;
+});
+const tileRatios = PAINTINGS.map(p => p.w / p.h).concat(1);
+
+function rowHeight([from, to], width, gap) {
+  const ratios = tileRatios.slice(from, to).reduce((sum, ratio) => sum + ratio, 0);
+  return (width - gap * (to - from - 1)) / ratios;
+}
+
+// Bagi lukisan jadi baris [dari, sampai) yang tingginya paling dekat dengan target. Baris berisi satu lukisan,
+// semua lukisan dalam satu baris, dan baris yang lebih tinggi dari tallest, hanya dipakai kalau tidak ada pilihan
+// lain. Baris yang lebih rendah dari lowest dihindari sebisanya: lukisannya terlalu sempit untuk nama di bawahnya.
+function splitRows(width, gap, target, tallest, lowest) {
+  const best = [0], start = [0];
+  for (let to = 1; to <= tileRatios.length; to++) {
+    best[to] = Infinity;
+    for (let from = to - 1; from >= 0; from--) {
+      const height = rowHeight([from, to], width, gap);
+      const cost = best[from] + (height - target) ** 2 + (to - from < 2 || to - from === tileRatios.length || height > tallest ? 1e9 : Math.max(0, lowest - height) * 1e4);
+      if (cost < best[to]) { best[to] = cost; start[to] = from; }
+    }
+  }
+  const rows = [];
+  for (let to = tileRatios.length; to; to = start[to]) rows.unshift([start[to], to]);
+  return rows;
+}
+
+// Susunan baris untuk galeri selebar width
+function galleryRows(width, tallest = Infinity) {
+  const roomy = sideMode.matches, gap = roomy ? 16 : 10, label = roomy ? 62 : 56;
+  const style = getComputedStyle(homeScreen);
+  const available = window.innerHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - document.querySelector('.home-top').offsetHeight - 22; // baris judul dan jarak di bawahnya
+  const smallest = roomy ? 120 : 96;
+  let rows;
+  // mulai dari baris yang tinggi, kecilkan sampai muat dalam satu layar (HP boleh sedikit bergulir), atau sampai batas terkecil
+  for (let target = Math.max(smallest, Math.min(roomy ? 300 : 150, tallest)); target >= smallest; target -= 5) {
+    rows = splitRows(width, gap, target, tallest, tallest < Infinity ? 90 : 0).map(row => ({ row, height: rowHeight(row, width, gap) }));
+    if (rows.reduce((sum, { height }) => sum + height + label, 0) <= available * (roomy ? 1 : 1.2)) break;
+  }
+  return rows;
+}
+
+function layoutGallery() {
+  const width = document.getElementById('gallery').getBoundingClientRect().width;
+  if (!width) return; // halaman awal sedang tidak tampak
+  let tallest = Infinity;
+  if (sideMode.matches && homeScreen.classList.contains('open')) { // tidak lebih besar daripada saat panel tertutup
+    const style = getComputedStyle(homeScreen);
+    const closedWidth = homeScreen.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    tallest = Math.max(...galleryRows(closedWidth).map(({ height }) => height));
+  }
+  galleryRows(width, tallest).forEach(({ row, height }) => {
+    for (let i = row[0]; i < row[1]; i++) {
+      galleryTiles[i].style.width = Math.floor(tileRatios[i] * height * 20) / 20 + 'px'; // langkah 0,05px: Firefox tidak bisa membulatkannya ke atas
+      galleryTiles[i].style.setProperty('--h', Math.floor(height) + 'px');
+    }
+  });
+}
+// Baris judul selebar galeri: ikut berubah saat layar diputar, panel dibuka, atau halaman awal tampil lagi
+if (window.ResizeObserver) new ResizeObserver(layoutGallery).observe(document.querySelector('.home-top'));
+layoutGallery();
+window.addEventListener('resize', () => { if (sideMode.matches) layoutGallery(); }); // di HP tinggi layar berubah tiap kali bilah alamat bergeser
+
+// ---------- Gerak panel dan galeri ----------
+// Hanya transform dan opacity yang bergerak, tata letak dihitung sekali di awal.
+// Buka: galeri bergeser dulu, lalu panel muncul utuh tepat setelah tempatnya kosong. Tutup: panel memudar dulu, galeri menyusul.
+const GLIDE_TIME = 440, PANEL_IN = 240, PANEL_OUT = 120, PANEL_SHIFT = 16;
+const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const paintingPanel = document.getElementById('paintingPanel');
+let glides = []; // gerakan yang sedang berjalan
+
+// Catat tempat semua yang tampak saat ini, juga di tengah gerakan
+function homeShot() {
+  const style = getComputedStyle(paintingPanel), shown = style.display !== 'none';
+  return {
+    pictures: galleryTiles.map(tile => tile.firstElementChild.getBoundingClientRect()),
+    heads: [...document.querySelector('.home-top').children].map(head => head.getBoundingClientRect()),
+    panel: paintingPanel.getBoundingClientRect(), transform: style.transform,
+    shift: shown ? new DOMMatrix(style.transform).m41 : -PANEL_SHIFT,
+    opacity: shown ? +style.opacity : 0
+  };
+}
+
+function glide(element, from, to, timing) {
+  glides.push(element.animate([{ transformOrigin: '0 0', ...from }, { transformOrigin: '0 0', ...to }], { fill: 'both', ...timing }));
+}
+
+// Semua langsung di tempat akhirnya. Panel yang sedang menutup baru disembunyikan di sini.
+function stopGlides() {
+  glides.forEach(move => move.cancel());
+  glides = [];
+  homeScreen.classList.remove('moving');
+  paintingPanel.classList.remove('leaving');
+  paintingPanel.style.cssText = '';
+}
+
+// Bereskan setelah semua gerakan selesai. Gerakan yang dibatalkan sudah dibereskan oleh yang membatalkannya.
+function finishGlides() {
+  homeScreen.classList.add('moving');
+  Promise.all(glides.map(move => move.finished)).then(stopGlides, () => {});
+}
+
+// Galeri dari tempat yang dicatat di before ke susunan yang sekarang. Lukisan membesar atau mengecil, teksnya hanya bergeser.
+function glideHome(before, delay) {
+  const timing = { duration: GLIDE_TIME, delay, easing: 'cubic-bezier(.3, .55, .15, 1)' }, still = { transform: 'none' };
+  const after = homeShot(), shift = (a, b) => ({ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px)` });
+  galleryTiles.forEach((tile, i) => {
+    const a = before.pictures[i], b = after.pictures[i];
+    glide(tile, shift(a, b), still, timing);
+    glide(tile.firstElementChild, { transform: `scale(${a.width / b.width}, ${a.height / b.height})` }, still, timing);
+    glide(tile.lastElementChild, { transform: `translateY(${a.height - b.height}px)` }, still, timing);
+  });
+  [...document.querySelector('.home-top').children].forEach((head, i) => glide(head, shift(before.heads[i], after.heads[i]), still, timing));
+}
+
+// Kapan, dalam milidetik, galeri sudah menempuh bagian part (0 sampai 1) dari jalannya. Angkanya sama dengan easing di glideHome.
+function glideTimeAt(part) {
+  const curve = (a, b, t) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+  let low = 0, high = 1;
+  for (let i = 0; i < 30; i++) {
+    const middle = (low + high) / 2;
+    if (curve(.55, 1, middle) < part) low = middle; else high = middle;
+  }
+  return curve(.3, .15, high) * GLIDE_TIME;
+}
+
+// ---------- Panel lukisan: pilih level lalu Play ----------
+let panelPainting = null; // lukisan yang sedang dibuka, atau null
+let panelRequest = 0;     // naik tiap panel dibuka atau foto dipilih, supaya foto yang terlambat dibaca tidak menyela
+
+function setPanelOpen(painting) {
+  panelPainting = painting;
+  homeScreen.classList.toggle('open', !!painting);
+  // Di HP panel menutupi galeri, jadi galeri tidak boleh terjangkau keyboard dan pembaca layar
+  const covers = !!painting && !sideMode.matches;
+  document.getElementById('galleryArea').inert = covers;
+  document.getElementById('paintingPanel').setAttribute('aria-modal', covers);
+}
+
+function markTile(tile) {
+  galleryTiles.forEach(t => {
+    t.classList.toggle('selected', t === tile);
+    if (t === tile) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current');
+  });
+}
+
+// Judul, pelukis, dan pilihan level di panel. Dipakai lagi saat bahasa diganti.
+function fillPanel(painting) {
+  document.getElementById('panelTitle').textContent = painting.title;
+  document.getElementById('panelArtist').textContent = painting.artist;
+  const levels = document.getElementById('panelLevels');
+  levels.innerHTML = '';
+  Object.entries(LEVELS).forEach(([key, level]) => {
+    const pieces = pieceCount(painting, level);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.level = key;
+    button.append(textElement('b', pieces), ' ' + t('level' + key));
+    button.setAttribute('aria-label', `${t('level' + key)}, ${t('pieces', { n: pieces })}`);
+    button.addEventListener('click', () => { gameState.selectedLevel = +key; updatePanel(); });
+    levels.appendChild(button);
+  });
+}
+
+function openPanel(painting, tile) {
+  panelRequest++;
+  selectPainting(painting);
+  gameState.selectedLevel = gameState.selectedLevel || 1;
+  document.getElementById('panelImage').src = painting.thumb;
+  fillPanel(painting);
+  markTile(tile);
+  const before = panelPainting ? null : homeShot(); // null: panel sudah terbuka, jadi galeri tidak ikut bergerak
+  if (before) stopGlides();
+  setPanelOpen(painting);
+  paintingPanel.scrollTop = 0;
+  updatePanel(); // sebelum galeri disusun: tinggi panel ikut menentukan tempat galeri
+  if (before && sideMode.matches) {
+    layoutGallery();
+    if (!calmMotion.matches) {
+      // panel menunggu sampai tepi kiri galeri melewati tepi kanannya
+      const from = before.pictures[0].x, way = galleryTiles[0].firstElementChild.getBoundingClientRect().x - from;
+      const toClear = way > 1 ? (paintingPanel.getBoundingClientRect().right + 2 - from) / way : 0;
+      const wait = toClear > 0 ? glideTimeAt(Math.min(1, toClear)) : 0;
+      glideHome(before, 0);
+      glide(paintingPanel, { opacity: before.opacity, transform: `translateX(${before.shift}px)` }, { opacity: 1, transform: 'none' }, { duration: PANEL_IN, delay: wait, easing: 'ease-out' });
+      finishGlides();
+    }
+  }
+  document.getElementById('btnPlay').focus({ preventScroll: true });
+}
+
+function closePanel() {
+  if (!panelPainting) return;
+  const before = homeShot(), width = paintingPanel.offsetWidth, height = paintingPanel.offsetHeight;
+  stopGlides();
+  setPanelOpen(null);
+  const tile = galleryTiles.find(t => t.classList.contains('selected'));
+  markTile(null);
+  if (sideMode.matches) layoutGallery();
+  if (!calmMotion.matches) {
+    paintingPanel.classList.add('leaving'); // tetap tampak sampai gerakannya selesai
+    if (sideMode.matches) {
+      paintingPanel.style.cssText = `position: fixed; inset: ${before.panel.top}px auto auto ${before.panel.left - before.shift}px; width: ${width}px; height: ${height}px; max-height: none`;
+      const fade = PANEL_OUT * before.opacity;
+      glide(paintingPanel, { opacity: before.opacity, transform: `translateX(${before.shift}px)` }, { opacity: 0, transform: `translateX(${-PANEL_SHIFT}px)` }, { duration: fade, easing: 'ease-out' });
+      glideHome(before, fade);
+    } else {
+      glide(paintingPanel, { transform: before.transform }, { transform: 'translateY(100%)' }, { duration: 240, easing: 'ease-in' });
+    }
+    finishGlides();
+  }
+  if (tile) tile.focus({ preventScroll: true });
+}
+
+// Tandai level yang dipilih, lalu paskan bingkai ke ruang yang ada dan gambar garis potongannya
+function updatePanel() {
+  if (!panelPainting) return;
+  document.querySelectorAll('#panelLevels button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.level === gameState.selectedLevel));
+  const cover = document.querySelector('.panel-cover');
+  const scale = Math.min((cover.clientWidth - 116) / panelPainting.w, (cover.clientHeight - 60) / panelPainting.h); // sisa untuk bingkai dan tombol tutup
+  document.querySelector('.panel-frame').hidden = panelPainting.h * scale < 24; // layar terlalu pendek untuk gambar
+  if (!(scale > 0)) return;
+  const width = Math.round(panelPainting.w * scale), height = Math.round(panelPainting.h * scale);
+  document.getElementById('panelImage').style.width = width + 'px';
+  document.getElementById('panelImage').style.height = height + 'px';
+  const { target, tol } = LEVELS[gameState.selectedLevel];
+  const { cols, rows } = computeGrid(panelPainting.w, panelPainting.h, target, tol);
+  drawCuts(document.getElementById('panelCuts'), width, height, cols, rows);
+}
+
+// Garis potongan puzzle di atas lukisan (panel dan layar selesai)
+function drawCuts(canvas, width, height, cols, rows) {
+  canvas.style.width = width + 'px';
+  canvas.style.height = height + 'px';
+  const density = Math.max(2, window.devicePixelRatio || 1);
+  canvas.width = width * density;
+  canvas.height = height * density;
+  const pieceW = width / cols, pieceH = height / rows, size = Math.min(pieceW, pieceH);
+  const side = (a, b) => (a * 3 + b * 5 + a * b) % 2 ? 1 : -1; // arah tonjolan, tetap sama tiap kali digambar
+  const path = new Path2D();
+  const addLine = points => points.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y));
+  for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
+    if (row) addLine(jigsawCut(pieceW, size, side(col, row)).map(([along, out]) => [col * pieceW + along, row * pieceH + out]));
+    if (col) addLine(jigsawCut(pieceH, size, side(row + 1, col)).map(([along, out]) => [col * pieceW + out, row * pieceH + along]));
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.scale(density, density);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(0,0,0,.28)';
+  ctx.stroke(path);
+  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = 'rgba(255,255,255,.8)';
+  ctx.stroke(path);
+}
+
+// Titik-titik satu sisi potongan: [jarak sepanjang sisi, tonjolan]. side: 1 atau -1 = arah tonjolan.
+function jigsawCut(length, size, side) {
+  const neck = 0.07 * size, radius = 0.11 * size, centre = 0.135 * size, middle = length / 2;
+  const points = [[0, 0], [middle - 0.12 * size, 0], [middle - 0.085 * size, 0.01 * size], [middle - neck, centre - Math.sqrt(radius * radius - neck * neck)]];
+  const from = Math.asin(neck / radius);
+  for (let i = 0; i <= 18; i++) {
+    const angle = from + (2 * Math.PI - 2 * from) * i / 18;
+    points.push([middle - radius * Math.sin(angle), centre - radius * Math.cos(angle)]);
+  }
+  points.push([middle + 0.085 * size, 0.01 * size], [middle + 0.12 * size, 0], [length, 0]);
+  return points.map(([along, out]) => [along, out * side]);
+}
+
+document.getElementById('btnPanelClose').addEventListener('click', closePanel);
+document.getElementById('panelBackdrop').addEventListener('click', closePanel);
+document.getElementById('btnPlay').addEventListener('click', async () => { if (await mayStart(gameState.painting)) { closePanel(); stopGlides(); startGame(); } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !themeDialog.open && !document.getElementById('dialogOverlay').classList.contains('active')) closePanel();
+});
+if (window.ResizeObserver) new ResizeObserver(updatePanel).observe(document.querySelector('.panel-cover'));
+sideMode.addEventListener('change', () => { stopGlides(); setPanelOpen(panelPainting); layoutGallery(); });
+
+// Kunci papan skor untuk gambar unggahan: gambar yang sama selalu menghasilkan kunci yang sama
+function imageFingerprint(dataUrl) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < dataUrl.length; i++) hash = Math.imul(hash ^ dataUrl.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(16) + '_' + dataUrl.length;
+}
+
+// Foto sendiri. Namanya mengikuti bahasa yang sedang dipakai, juga kalau bahasanya diganti di tengah permainan.
+function ownPhoto(picture) {
+  return Object.defineProperties(picture, { title: { get: () => t('yourPhoto') }, artist: { get: () => t('fromGallery') } });
+}
+document.getElementById('uploadInput').addEventListener('change', function() {
+  const file = this.files[0];
+  if (file) {
+    const request = ++panelRequest;
+    const wanted = () => request === panelRequest && homeScreen.classList.contains('active');
+    const reader = new FileReader();
+    const fail = () => { if (wanted()) showDialog({title: t('pictureNotOpened'), message: t('chooseAnother')}); };
+    reader.onerror = fail;
+    reader.onload = async () => {
+      const url = reader.result;
+      try {
+        const img = await loadImage(url);
+        if (!img.width) throw new Error('Picture without a size');
+        if (wanted()) openPanel(ownPhoto({ id: 'custom_' + imageFingerprint(url), thumb: url, url, w: img.width, h: img.height }), galleryTiles[galleryTiles.length - 1]);
+      } catch (error) { fail(); }
+    };
+    reader.readAsDataURL(file);
+  }
+  this.value = '';
+});
+
+// ---------- Tema ----------
+const themeDialog = document.getElementById('themeDialog');
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  gameState.pieces.forEach(piece => { if (piece.state !== 'placed') drawPiece(piece); }); // garis tepinya mengikuti tema
+  themeDialog.querySelectorAll('[data-set-theme]').forEach(b => b.setAttribute('aria-pressed', b.dataset.setTheme === theme));
+}
+function openThemeDialog() {
+  themeDialog.showModal();
+  themeDialog.querySelector('[aria-pressed=true]').focus();
+}
+document.getElementById('btnTheme').addEventListener('click', openThemeDialog);
+document.getElementById('btnPauseTheme').addEventListener('click', openThemeDialog);
+themeDialog.querySelectorAll('[data-set-theme]').forEach(b => b.addEventListener('click', () => {
+  setTheme(b.dataset.setTheme);
+  const ls = safeLocalStorage();
+  if (ls) ls.setItem('jigsawTheme', b.dataset.setTheme);
+}));
+document.getElementById('btnThemeDone').addEventListener('click', () => themeDialog.close());
+themeDialog.addEventListener('click', e => { if (e.target === themeDialog) themeDialog.close(); }); // area gelap di sekelilingnya
+setTheme(document.documentElement.dataset.theme);
+
+// ---------- Bahasa ----------
+// Hanya teks yang berubah: permainan, panel yang terbuka, dan perbesaran papan tetap.
+function setLanguage(lang) {
+  language = document.documentElement.lang = lang;
+  document.title = t('gameTitle');
+  document.querySelectorAll('[data-text]').forEach(e => { e.textContent = t(e.dataset.text); });
+  document.querySelectorAll('[data-label]').forEach(e => e.setAttribute('aria-label', t(e.dataset.label)));
+  document.querySelectorAll('[data-alt]').forEach(e => { e.alt = t(e.dataset.alt); });
+  document.querySelectorAll('[data-text=otherLanguage]').forEach(e => { e.lang = otherLanguage(); }); // supaya pembaca layar mengucapkannya dengan benar
+  showMoves();
+  fillContinue();
+  if (panelPainting) { fillPanel(panelPainting); updatePanel(); }
+  if (gameState.isPaused) fillPauseMenu();
+}
+function otherLanguage() { return language === 'id' ? 'en' : 'id'; }
+document.querySelectorAll('[data-text=otherLanguage]').forEach(b => b.addEventListener('click', () => {
+  setLanguage(otherLanguage());
+  const ls = safeLocalStorage();
+  if (ls) ls.setItem('jigsawLang', language);
+}));
+setLanguage(language);
+
+// ---------- Suara: dibuat dengan Web Audio, tanpa file ----------
+// Satu nada = [tinggi nada (Hz), mulai, lama], waktunya dalam detik
+const FIT_SOUND = [[587, 0, 0.3]], FINISH_SOUND = [[523, 0, 0.5], [659, 0.13, 0.5], [784, 0.26, 0.5], [1047, 0.39, 0.9]];
+let soundOn = true, audio = null;
+try { soundOn = localStorage.getItem('jigsawSound') !== 'off'; } catch (e) {}
+
+// Browser baru mengizinkan suara setelah pemain menekan sesuatu. Disiapkan saat tombol utama ditekan (Main, Lanjutkan),
+// bukan saat lukisan ditekan: butuh 0,1 detik lebih dan membuat gerakan panel tersendat.
+function wakeSound() {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!soundOn || !Context) return;
+  try {
+    audio = audio || new Context();
+    if (audio.state !== 'running') audio.resume().catch(() => {});
+  } catch (e) {} // perangkat tanpa suara
+}
+document.addEventListener('click', e => { if (e.target.closest('.btn-go')) wakeSound(); }, true);
+
+function playSound(notes) {
+  wakeSound();
+  if (!soundOn || !audio) return;
+  try {
+    // seperti kayu yang dipukul pelan: nada dasar, ditambah nada tinggi yang lebih pelan dan lebih cepat hilang
+    notes.forEach(([pitch, start, length]) => [[1, 0.16, 1], [3.9, 0.04, 0.5]].forEach(([times, loud, part]) => {
+      const tone = audio.createOscillator(), volume = audio.createGain(), from = audio.currentTime + start, to = from + length * part;
+      tone.frequency.value = pitch * times;
+      volume.gain.setValueAtTime(0, from);
+      volume.gain.linearRampToValueAtTime(loud, from + 0.006);
+      volume.gain.exponentialRampToValueAtTime(0.0001, to);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(from);
+      tone.stop(to);
+    }));
+  } catch (e) {} // suara yang bermasalah tidak boleh menghentikan permainan
+}
+
+function setSound(on) {
+  const button = document.getElementById('btnPauseSound');
+  soundOn = on;
+  button.dataset.text = on ? 'soundOn' : 'soundOff';
+  button.textContent = t(button.dataset.text);
+}
+document.getElementById('btnPauseSound').addEventListener('click', () => {
+  setSound(!soundOn);
+  const ls = safeLocalStorage();
+  if (ls) ls.setItem('jigsawSound', soundOn ? 'on' : 'off');
+  playSound(FIT_SOUND); // langsung terdengar saat dinyalakan
+});
+setSound(soundOn);
+let trayLayoutResizeObserver;
+function computeGrid(imgW, imgH, target, tol) {
+  const cands = [];
+  for (let cols = 2; cols <= 24; cols++) {
+    for (let rows = 2; rows <= 24; rows++) {
+      const n = cols * rows;
+      const countErr = Math.abs(n - target) / target;
+      if (countErr > tol) continue;
+      const cellRatio = (imgW / cols) / (imgH / rows);
+      if (cellRatio < 0.8 || cellRatio > 1.25) continue;
+      cands.push({ cols, rows, countErr, sqErr: Math.abs(Math.log(cellRatio)) });
+    }
+  }
+  if (cands.length) {
+    // sama jauh dari target: pilih yang kepingannya lebih banyak, baru yang paling mendekati persegi
+    cands.sort((a, b) => (Math.round(a.countErr * 100) - Math.round(b.countErr * 100)) || (b.cols * b.rows - a.cols * a.rows) || (a.sqErr - b.sqErr));
+    return { cols: cands[0].cols, rows: cands[0].rows };
+  }
+  // fallback: abaikan batas rasio, ambil yang paling mendekati kotak dalam toleransi jumlah
+  let best = null;
+  for (let cols = 2; cols <= 24; cols++) {
+    for (let rows = 2; rows <= 24; rows++) {
+      const n = cols * rows;
+      if (Math.abs(n - target) / target > tol * 1.5) continue;
+      const sq = Math.abs(Math.log((imgW / cols) / (imgH / rows)));
+      if (!best || sq < best.sq) best = { cols, rows, sq };
+    }
+  }
+  return best || { cols: 3, rows: 3 };
+}
+
+// ---------- Menu Pause ----------
+// Jumlah kepingan sebenarnya untuk satu lukisan dan level
+function pieceCount(painting, level) {
+  const { cols, rows } = computeGrid(painting.w, painting.h, level.target, level.tol);
+  return cols * rows;
+}
+
+function pauseGame() {
+  if (gameState.pieces.length && !gameState.isPlaying) return; // puzzle sudah selesai, layar hasil segera muncul
+  gameState.isPaused = true;
+  clearInterval(gameState.timerInterval);
+  cancelDrag();
+  boardFingers.clear();
+  keepGame();
+  fillPauseMenu();
+  screens.game.inert = true; // permainan di belakangnya tidak terjangkau keyboard
+  document.getElementById('pauseOverlay').classList.add('active');
+  document.getElementById('btnResume').focus();
+}
+
+// Level, waktu, dan pilihan level di menu Pause. Dipakai lagi saat bahasa diganti.
+function fillPauseMenu() {
+  document.getElementById('pauseInfo').textContent = `${t('level' + gameState.selectedLevel)}, ${formatTime(gameState.timer)}`;
+  const levels = document.getElementById('pauseLevels');
+  levels.innerHTML = '';
+  Object.entries(LEVELS).forEach(([key, level]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.level = key;
+    button.append(textElement('span', t('level' + key)), textElement('small', t('pieces', { n: pieceCount(gameState.painting, level) })));
+    if (+key === gameState.selectedLevel) button.setAttribute('aria-current', 'true');
+    button.addEventListener('click', () => handleSelectLevel(key));
+    levels.appendChild(button);
+  });
+}
+
+function resumeGame() {
+  gameState.isPaused = false;
+  screens.game.inert = false;
+  document.getElementById('pauseOverlay').classList.remove('active');
+  startTimer();
+}
+
+async function handleSelectLevel(newLevel) {
+  const targetLvl = parseInt(newLevel, 10);
+  if (!LEVELS[targetLvl] || targetLvl === gameState.selectedLevel) return;
+  if (await showDialog({
+    title: t('changeLevelAsk'),
+    message: t('startOver'),
+    confirmText: t('changeLevel'),
+    cancelText: t('cancel')
+  })) {
+    gameState.selectedLevel = targetLvl;
+    startGame();
+  }
+}
+
+// Lukisan yang dimainkan. Dipakai panel, menu Pause, layar selesai, dan papan skor.
+function selectPainting(painting) {
+  gameState.painting = painting;
+  gameState.selectedImage = painting.id;
+  gameState.selectedImageUrl = painting.url;
+}
+
+// save: permainan tersimpan yang dilanjutkan, terbuka dalam keadaan Pause. Tanpa save: puzzle baru.
+async function startGame(save) {
+resetGameState();
+ownSave = storedSave(); // mulai sekarang tab ini yang menyimpan
+const gameId = gameState.gameId; // berubah kalau pemain mengulang, ganti level, atau keluar selama gambar dimuat
+const level = LEVELS[gameState.selectedLevel];
+document.getElementById('referenceImage').src = gameState.selectedImageUrl;
+showScreen('game');
+try {
+const img = await loadImage(gameState.selectedImageUrl);
+if (gameId !== gameState.gameId) return;
+const gridResult = computeGrid(img.width, img.height, level.target, level.tol);
+gameState.cols = gridResult.cols;
+gameState.rows = gridResult.rows;
+gameState.totalPieces = gridResult.cols * gridResult.rows;
+// Layar lebar: jendela Reference terbuka sendiri, kecuali kalau akan menutupi kepingan lepas di kiri papan
+setReferenceOpen(window.innerWidth >= 1500 && !save?.pieces.some(p => p.state === 'board' && p.fx < 0));
+if (save) Object.assign(gameState, { timer: save.time, moves: save.moves, hasLifted: save.moves > 0 });
+createPuzzle(img, gridResult.cols, gridResult.rows, save);
+gameState.isPlaying = true;
+if (save) {
+document.getElementById('timerDisplay').textContent = formatTime(gameState.timer);
+showMoves();
+pauseGame();
+} else startTimer();
+} catch (error) {
+if (gameId !== gameState.gameId) return;
+console.error('Failed to start game:', error);
+const isImageError = error && error.message && error.message.startsWith('Failed to load image:');
+await showDialog(isImageError ? {title: t('paintingNotLoaded'), message: t('checkConnection')} : {title: t('puzzleNotMade'), message: t('tryAgain')});
+showScreen('imageSelection');
+}
+}
+function resetGameState() {
+cancelDrag();
+boardFingers.clear();
+gameState.gameId++;
+gameState.isPlaying = false;
+gameState.pieces = [];
+gameState.pieceWidth = 0;
+gameState.pieceHeight = 0;
+gameState.placedPieces = 0;
+gameState.moves = 0;
+gameState.timer = 0;
+gameState.hasLifted = false;
+gameState.isPaused = false;
+setBoardView(1, 0, 0);
+setReferenceOpen(false);
+document.getElementById('puzzleBoard').innerHTML = '';
+document.getElementById('puzzleBoard').style.display = 'none'; // tampil lagi di renderPuzzle, setelah gambarnya siap
+document.getElementById('piecesTray').innerHTML = '';
+setGuide(false);
+setEdgesOnly(false);
+document.getElementById('trayHint').hidden = true; // supaya muncul dari awal lagi di permainan berikutnya
+if (gameState.timerInterval) { clearInterval(gameState.timerInterval); }
+showMoves();
+document.getElementById('timerDisplay').textContent = '00:00';
+screens.game.inert = false;
+document.getElementById('pauseOverlay').classList.remove('active');
+}
+function showMoves() {
+document.getElementById('movesDisplay').textContent = t('moves', { n: gameState.moves });
+}
+
+function safeLocalStorage() {
+  try {
+    const test = '__ls_test__';
+    localStorage.setItem(test, test);
+    localStorage.removeItem(test);
+    return localStorage;
+  } catch (e) {
+    return null;
+  }
+}
+
+function getLevelHistory(imageName, lvl) {
+  const ls = safeLocalStorage();
+  if (!ls) return [];
+  try {
+    const raw = ls.getItem(`history_${imageName}_level${lvl}`);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveLevelHistory(imageName, lvl, history) {
+  const ls = safeLocalStorage();
+  if (!ls) return;
+  try {
+    ls.setItem(`history_${imageName}_level${lvl}`, JSON.stringify(history));
+  } catch (e) {
+    // storage unavailable; silently ignore
+  }
+}
+
+// ---------- Simpan dan lanjutkan ----------
+// Satu simpanan, hanya untuk lukisan. Hasilnya true kalau permainan yang sedang berjalan benar-benar tersimpan.
+let ownSave = null; // isi simpanan yang terakhir ditulis atau diambil alih tab ini
+function saveGame() {
+  const { painting, selectedLevel, timer, moves, pieces } = gameState;
+  const ls = gameState.isPlaying && PAINTINGS.includes(painting) && safeLocalStorage();
+  if (!ls) return false;
+  const layers = [...document.getElementById('puzzleBoard').children]; // kepingan yang terakhir diletakkan ada di atas
+  const save = JSON.stringify({ painting: painting.id, level: selectedLevel, time: timer, moves, pieces: pieces.map(({ row, col, shape, state, fx, fy, el }) => ({ row, col, shape, state, fx, fy, layer: layers.indexOf(el) })) });
+  try {
+    ls.setItem(SAVE_KEY, save);
+    ownSave = save;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+function storedSave() {
+  try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
+}
+
+// Dipakai saat Pause, keluar, dan halaman ditutup atau disembunyikan. Kemajuan yang lebih baru dari tab lain dibiarkan:
+// yang ditimpa hanya simpanan tab ini sendiri. Hasilnya: ada yang bisa dilanjutkan atau tidak.
+function keepGame() {
+  return gameState.isPlaying && storedSave() === ownSave ? saveGame() : !!savedGame();
+}
+
+// Permainan yang tersimpan, atau null. Simpanan yang rusak, atau yang kepingannya tidak cocok dengan lukisan
+// dan levelnya, dianggap tidak ada.
+function savedGame() {
+  try {
+    const { painting: id, level, time, moves, pieces } = JSON.parse(localStorage.getItem(SAVE_KEY));
+    const painting = PAINTINGS.find(p => p.id === id);
+    if (![level, time, moves].every(n => Number.isInteger(n) && n >= 0)) return null;
+    const { cols, rows } = computeGrid(painting.w, painting.h, LEVELS[level].target, LEVELS[level].tol);
+    if (pieces.length !== cols * rows || pieces.every(p => p.state === 'placed')) return null;
+    const at = (row, col) => pieces.find(p => p.row === row && p.col === col);
+    const fits = (side, neighbour) => neighbour === undefined ? side === 0 : Math.abs(side) === 1 && side === -neighbour;
+    for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) {
+      const piece = at(row, col), { top, left, bottom, right } = piece.shape;
+      if (!fits(top, at(row - 1, col)?.shape.bottom) || !fits(left, at(row, col - 1)?.shape.right)) return null;
+      if (!fits(bottom, at(row + 1, col)?.shape.top) || !fits(right, at(row, col + 1)?.shape.left)) return null;
+      if (piece.state === 'placed') Object.assign(piece, { fx: (col + 0.5) / cols, fy: (row + 0.5) / rows });
+      else if (piece.state !== 'tray' && !(piece.state === 'board' && Number.isFinite(piece.fx) && Number.isFinite(piece.fy))) return null;
+    }
+    return { painting, level, time, moves, pieces };
+  } catch (e) {
+    return null;
+  }
+}
+function savedProgress(save) {
+  return t('placed', { n: save.pieces.filter(p => p.state === 'placed').length, total: save.pieces.length });
+}
+
+// Tombol Lanjutkan di halaman awal
+function fillContinue() {
+  const save = savedGame(), button = document.getElementById('btnContinue');
+  button.hidden = !save;
+  if (save) button.replaceChildren(textElement('b', t('continueTitle', { title: save.painting.title })), textElement('small', savedProgress(save)));
+}
+document.getElementById('btnContinue').addEventListener('click', () => {
+  const save = savedGame();
+  if (!save) return fillContinue(); // sudah dihapus
+  closePanel();
+  stopGlides();
+  selectPainting(save.painting);
+  gameState.selectedLevel = save.level;
+  startGame(save);
+});
+
+// Puzzle baru menggantikan simpanan, jadi tanya dulu. Foto sendiri tidak disimpan dan tidak menggantikan apa pun.
+async function mayStart(painting) {
+  const save = PAINTINGS.includes(painting) && savedGame();
+  return !save || showDialog({ title: t('newPuzzleAsk'), message: t('saveReplaced', { title: save.painting.title, placed: savedProgress(save) }), confirmText: t('startNew'), cancelText: t('cancel') });
+}
+
+window.addEventListener('pagehide', keepGame);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  keepGame();
+  if (audio) audio.suspend().catch(() => {}); // di iPhone, suara yang tetap menyala di belakang bisa macet
+});
+window.addEventListener('storage', e => { if (e.key === SAVE_KEY) fillContinue(); }); // tab lain menyimpan atau selesai
+
+function renderRecordsPanel() {
+  const imageName = gameState.selectedImage.replace(/\.[^.]+$/, '').replace(/^.*[\\\/]/, '');
+  const MAX_RECORDS_SHOWN = 3;
+  const lvl = gameState.selectedLevel;
+  document.getElementById('recordsPuzzle').textContent = `${gameState.painting.title}, ${t('level' + lvl)}`;
+  const history = getLevelHistory(imageName, lvl);
+  // Ensure sorted by time
+  history.sort((a, b) => a.time - b.time);
+  const rows = history.slice(0, MAX_RECORDS_SHOWN).map((record, i) => {
+    const row = textElement('li', i + 1);
+    row.append(textElement('b', formatTime(record.time)), textElement('span', t('points', { n: record.score })));
+    return row;
+  });
+  document.getElementById('recordsList').replaceChildren(...(rows.length ? rows : [textElement('li', t('noRecords'))]));
+}
+
+function createPuzzle(img, cols, rows, save) {
+const board = document.getElementById('puzzleBoard');
+const tray = document.getElementById('piecesTray');
+
+board.innerHTML = '<img class="board-guide" alt="">'; // bayangan lukisan, di belakang semua kepingan
+board.firstElementChild.src = gameState.selectedImageUrl;
+tray.innerHTML = '';
+
+const shapeDef = [];
+for (let row = 0; row < rows; row++) {
+const rowDef = [];
+for (let col = 0; col < cols; col++) {
+const top = row === 0 ? 0 : (Math.random() > 0.5 ? 1 : -1);
+const left = col === 0 ? 0 : (Math.random() > 0.5 ? 1 : -1);
+const bottom = row === rows - 1 ? 0 : (Math.random() > 0.5 ? 1 : -1);
+const right = col === cols - 1 ? 0 : (Math.random() > 0.5 ? 1 : -1);
+rowDef.push({ top, left, bottom, right });
+}
+shapeDef.push(rowDef);
+}
+for (let row = 0; row < rows; row++) {
+for (let col = 0; col < cols; col++) {
+if (row > 0) shapeDef[row][col].top = -shapeDef[row-1][col].bottom;
+if (col > 0) shapeDef[row][col].left = -shapeDef[row][col-1].right;
+}
+}
+const pieces = [];
+for (let row = 0; row < rows; row++) {
+for (let col = 0; col < cols; col++) {
+pieces.push({ row, col });
+}
+}
+for (let i = pieces.length - 1; i > 0; i--) {
+const j = Math.floor(Math.random() * (i + 1));
+[pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+}
+if (save) pieces.splice(0, pieces.length, ...save.pieces); // urutan, bentuk, dan tempat dari simpanan
+// Catatan tiap kepingan, dalam urutan tray. state: 'tray', 'board' (lepas di papan), atau 'placed'.
+// fx, fy = titik tengah kepingan sebagai perbandingan terhadap papan, jadi tetap benar saat ukuran papan berubah.
+pieces.forEach(piece => {
+    const pieceEl = document.createElement('canvas');
+    pieceEl.className = 'puzzle-piece';
+    pieceEl.dataset.correctRow = piece.row;
+    pieceEl.dataset.correctCol = piece.col;
+    Object.assign(piece, { shape: shapeDef[piece.row][piece.col], state: 'tray', fx: 0, fy: 0, ...piece, el: pieceEl, lastTap: 0 });
+    pieceEl.classList.toggle('edge', Object.values(piece.shape).includes(0)); // kepingan tepi punya sisi lurus
+    gameState.pieces.push(piece);
+    addDragListeners(piece);
+});
+gameState.placedPieces = pieces.filter(piece => piece.state === 'placed').length;
+document.getElementById('btnEdges').hidden = pieces.every(piece => piece.el.classList.contains('edge')); // semua kepingan adalah tepi
+gameState.img = fitForPlay(img);
+pieces.forEach(drawPiece);
+pieces.forEach(piece => tray.appendChild(piece.el));
+pieces.filter(piece => piece.state !== 'tray').sort((a, b) => a.layer - b.layer).forEach(movePieceElement); // yang terakhir paling atas
+checkEdges();
+tray.scrollTo(0, 0);
+renderPuzzle();
+}
+
+// Foto dari HP bisa sangat besar. Dikecilkan sekali, sampai sebesar lukisan lain, supaya hemat memori.
+function fitForPlay(img) {
+  const shrink = 1600 / Math.max(img.width, img.height);
+  if (shrink >= 1) return img;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * shrink);
+  canvas.height = Math.round(img.height * shrink);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+// Tempatkan tray, papan, dan jendela Reference sesuai ruang yang ada.
+// Dipakai saat puzzle dibuat dan saat layar berubah (HP diputar): bentuk, urutan, dan posisi tidak diacak ulang.
+function renderPuzzle() {
+if (!gameState.pieces.length || !screens.game.classList.contains('active')) return;
+const { img, cols, rows } = gameState;
+const board = document.getElementById('puzzleBoard');
+const tray = document.getElementById('piecesTray');
+const area = document.getElementById('gameArea');
+const imgAspect = img.width / img.height;
+const low = window.innerHeight <= 500;
+const narrow = !sideTray.matches && window.innerWidth < 760; // HP tegak
+const wide = window.innerWidth >= 1200;
+const referenceOpen = !referenceWindow.hidden;
+const landscape = window.innerWidth > window.innerHeight;
+if (landscape !== gameState.landscape) { // HP diputar: seretan batal dan papan kembali utuh
+  gameState.landscape = landscape;
+  cancelDrag();
+  setBoardView(1, 0, 0);
+}
+
+const edge = low ? 12 : 20;
+const width = area.clientWidth;
+if (!sideTray.matches) {
+  // Tray di bawah papan: minimal 2,5 baris (1,5 di layar pendek). Ruang kosong di sekitar papan dipakai untuk baris tambahan,
+  // selalu sampai setengah baris, supaya kepingan yang terpotong memberi tanda masih ada yang lain.
+  const cell = parseFloat(getComputedStyle(tray).gridAutoRows);
+  const trayCols = Math.max(4, Math.floor((width - 32) / (cell + 8)));
+  const trayRows = Math.ceil(gameState.totalPieces / trayCols);
+  const heightOf = count => count * cell + (Math.ceil(count) - 1) * 8 + 24;
+  const least = heightOf(Math.min(trayRows, window.innerHeight < 700 ? 1.5 : 2.5));
+  const room = screens.game.clientHeight - document.querySelector('.game-header').offsetHeight - 24 - least;
+  const spare = 0.7 * Math.max(0, room - (width - 2 * edge) * (narrow ? 0.93 : 1) / imgAspect);
+  const trayHeight = least + spare >= heightOf(trayRows) ? heightOf(trayRows) : least + Math.floor(spare / (cell + 8)) * (cell + 8);
+  tray.style.setProperty('--tray-cols', trayCols);
+  tray.style.setProperty('--tray-height', Math.round(trayHeight) + 'px');
+}
+const height = area.clientHeight;
+// Layar lebar: jendela Reference punya tempat sendiri di kiri papan
+const dock = wide && referenceOpen ? Math.min(440, Math.max(280, width * 0.27), (height - 60) * imgAspect) : 0;
+const roomWidth = (width - 2 * edge - (dock ? dock + 20 : 0)) * (narrow ? 0.93 : wide ? 0.9 : 1);
+const roomHeight = (height - (low ? 16 : 24)) * (wide ? 0.86 : 1);
+const boardWidth = Math.max(1, Math.min(roomWidth, roomHeight * imgAspect));
+const boardHeight = boardWidth / imgAspect;
+const left = Math.max((width - boardWidth) / 2, dock ? dock + 40 : 0);
+const top = (height - boardHeight) / 2 - (low ? 0 : 4);
+
+gameState.scale = boardWidth / img.width;
+gameState.pieceWidth = boardWidth / cols;
+gameState.pieceHeight = boardHeight / rows;
+gameState.tabSize = tabRoom() * gameState.scale;
+Object.assign(board.style, {
+  display: '', width: boardWidth + 'px', height: boardHeight + 'px', left: left + 'px', top: top + 'px',
+  backgroundSize: `${gameState.pieceWidth}px ${gameState.pieceHeight}px`,
+  transformOrigin: `${-left}px ${-top}px` // papan membesar dari sudut areanya, lihat setBoardView
+});
+setBoardView(gameState.zoomLevel, boardView.x, boardView.y);
+gameState.pieces.forEach(positionPiece);
+markTrayScroll();
+if (gameState.drag && gameState.drag.ghost) moveGhost();
+
+if (referenceOpen) {
+  // Tanpa tempat sendiri, jendela melayang di kanan atas dan tidak lebih tinggi dari area main
+  const floating = Math.min(1, imgAspect) * (window.innerWidth < 600 ? 170 : 240);
+  const windowWidth = Math.round(dock || Math.min(floating, (height - 54) * imgAspect));
+  referenceWindow.style.width = windowWidth + 'px';
+  document.getElementById('referenceImage').style.height = (windowWidth - 2) / imgAspect + 'px';
+  if (referenceMoved) placeReference(referenceWindow.offsetLeft, referenceWindow.offsetTop);
+  else if (dock) placeReference(left - 20 - windowWidth, top);
+  else placeReference(width - windowWidth - edge, 8);
+}
+}
+
+// Ruang untuk tonjolan di sekeliling kepingan, dalam ukuran gambar
+function tabRoom() {
+  const { img, cols, rows } = gameState;
+  return 0.27 * Math.min(img.width / cols, img.height / rows);
+}
+
+// Kepingan digambar sebesar gambarnya, bukan sebesar layarnya: tetap tajam saat papan diperbesar,
+// dan cukup digambar sekali walaupun ukuran layar berubah.
+function drawPiece(piece) {
+    const { img, cols, rows } = gameState;
+    const width = img.width / cols, height = img.height / rows, size = Math.min(width, height), room = tabRoom();
+    const canvas = piece.el;
+    canvas.width = Math.ceil(width + room * 2);
+    canvas.height = Math.ceil(height + room * 2);
+    const ctx = canvas.getContext('2d');
+    const path = drawJigsawEdge(width, height, piece.shape);
+    ctx.translate(room, room);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1.5, size / 50); // sedikit lebih besar dari potongannya, supaya tidak ada celah antarkepingan
+    // Hanya di dalam lukisan: di Zen dan Firefox, garis di luarnya tidak tertutup gambar dan tetap hitam
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-piece.col * width, -piece.row * height, img.width, img.height);
+    ctx.clip();
+    ctx.fill(path);
+    ctx.stroke(path);
+    ctx.restore();
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.drawImage(img, -piece.col * width, -piece.row * height);
+    if (piece.state === 'placed') return;
+    // garis tepi tipis, hilang setelah terpasang
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineWidth = Math.max(1.5, size / 60);
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--edge');
+    ctx.stroke(path);
+}
+
+// Kepingan lepas tidak boleh hilang: tahan di area papan yang bisa dijangkau.
+// visibleOnly (saat baru dilepas): hanya bagian yang sedang tampak, tanpa perlu menggeser papan yang diperbesar.
+function clampToBoardArea(fx, fy, visibleOnly) {
+  const board = document.getElementById('puzzleBoard');
+  const area = board.parentElement;
+  const zoom = gameState.zoomLevel;
+  const clamp = (f, start, length, shift, view, pieceSize) => {
+    const half = pieceSize / 2 + gameState.tabSize;
+    let min = (visibleOnly ? -shift / zoom : 0) + half;
+    let max = (visibleOnly ? (view - shift) / zoom : view) - half;
+    if (min > max) min = max = (min + max) / 2; // kepingan lebih besar dari ruangnya: taruh di tengah
+    return (Math.max(min, Math.min(max, start + f * length)) - start) / length;
+  };
+  return [
+    clamp(fx, board.offsetLeft, board.offsetWidth, boardView.x, area.clientWidth, gameState.pieceWidth),
+    clamp(fy, board.offsetTop, board.offsetHeight, boardView.y, area.clientHeight, gameState.pieceHeight)
+  ];
+}
+
+// Letakkan elemen kepingan di papan sesuai catatannya
+function positionPiece(piece) {
+  if (piece.state === 'tray') return;
+  const { cols, rows, pieceWidth, pieceHeight, tabSize, scale } = gameState;
+  const [fx, fy] = piece.state === 'board' ? clampToBoardArea(piece.fx, piece.fy) : [piece.fx, piece.fy];
+  piece.el.style.width = piece.el.width * scale + 'px';
+  piece.el.style.height = piece.el.height * scale + 'px';
+  piece.el.style.left = fx * cols * pieceWidth - pieceWidth / 2 - tabSize + 'px';
+  piece.el.style.top = fy * rows * pieceHeight - pieceHeight / 2 - tabSize + 'px';
+}
+
+// Pindahkan elemen kepingan ke tempat yang tertulis di catatannya
+function movePieceElement(piece) {
+  const tray = document.getElementById('piecesTray');
+  piece.el.classList.toggle('placed', piece.state === 'placed');
+  if (piece.state === 'tray') {
+    // kembali ke urutannya sendiri, bukan ke ujung tray
+    const next = gameState.pieces.slice(gameState.pieces.indexOf(piece) + 1).find(p => p.state === 'tray');
+    piece.el.style.cssText = ''; // ukuran di tray diatur CSS
+    tray.insertBefore(piece.el, next ? next.el : null);
+  } else {
+    piece.el.style.zIndex = piece.state === 'board' ? '2' : '1';
+    document.getElementById('puzzleBoard').appendChild(piece.el);
+    positionPiece(piece);
+  }
+  checkEdges();
+  markTrayScroll();
+}
+
+// Tepi satu kepingan. shape: arah tonjolan tiap sisi, 1 = keluar, -1 = masuk, 0 = lurus.
+function drawJigsawEdge(w, h, shape) {
+  const size = Math.min(w, h), path = new Path2D();
+  const side = (length, out) => out ? jigsawCut(length, size, out) : [[0, 0], [length, 0]];
+  const points = [
+    ...side(w, shape.top).map(([along, out]) => [along, -out]),
+    ...side(h, shape.right).map(([along, out]) => [w + out, along]),
+    ...side(w, shape.bottom).map(([along, out]) => [w - along, h + out]),
+    ...side(h, shape.left).map(([along, out]) => [-out, h - along])
+  ];
+  points.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y));
+  path.closePath();
+  return path;
+}
+
+// Tray di kanan papan: laptop, tablet miring, dan HP miring. Selain itu tray di bawah.
+const sideTray = window.matchMedia('(min-width: 900px), (orientation: landscape) and (max-height: 500px)');
+
+function markTrayScroll() {
+  const tray = document.getElementById('piecesTray'), scrolls = tray.scrollHeight > tray.clientHeight + 1;
+  tray.classList.toggle('no-scroll', !scrolls);
+  document.getElementById('trayHint').hidden = !scrolls || gameState.hasLifted || !window.matchMedia('(pointer: coarse)').matches;
+}
+
+let renderTimer;
+function scheduleRender() {
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(renderPuzzle, 120);
+}
+window.addEventListener('resize', scheduleRender);
+
+if (window.ResizeObserver) {
+  trayLayoutResizeObserver = new ResizeObserver(scheduleRender);
+  trayLayoutResizeObserver.observe(document.getElementById('piecesTray'));
+  trayLayoutResizeObserver.observe(document.getElementById('gameArea'));
+}
+
+// ---------- Perbesar papan: cubit dua jari di HP, roda mouse di laptop ----------
+const MAX_ZOOM = 4;
+const boardArea = document.querySelector('.puzzle-board-container');
+const boardView = { x: 0, y: 0 };  // geseran papan yang sedang diperbesar
+const boardFingers = new Map();    // jari (atau mouse yang ditekan) di area papan, dan tempat terakhirnya
+
+// Seluruh area papan diperbesar dari sudut kiri atasnya, lalu digeser. Tidak bisa digeser melewati tepinya.
+function setBoardView(zoom, x, y) {
+  gameState.zoomLevel = zoom;
+  boardView.x = Math.min(0, Math.max(boardArea.clientWidth * (1 - zoom), x));
+  boardView.y = Math.min(0, Math.max(boardArea.clientHeight * (1 - zoom), y));
+  document.getElementById('puzzleBoard').style.transform = zoom === 1 ? '' : `translate(${boardView.x}px, ${boardView.y}px) scale(${zoom})`;
+  boardArea.classList.toggle('zoomed', zoom > 1);
+  document.getElementById('btnZoomReset').hidden = zoom === 1;
+}
+
+// Titik di bawah mouse, atau di antara dua jari, tetap di tempatnya
+function zoomBoardAt(clientX, clientY, zoom) {
+  const old = gameState.zoomLevel, area = boardArea.getBoundingClientRect(), x = clientX - area.left, y = clientY - area.top;
+  zoom = zoom < old && zoom < 1.03 ? 1 : Math.max(1, Math.min(MAX_ZOOM, zoom));
+  setBoardView(zoom, x - (x - boardView.x) * zoom / old, y - (y - boardView.y) * zoom / old);
+}
+
+boardArea.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (!gameState.isPlaying) return;
+  const delta = e.deltaY * (e.deltaMode ? 30 : 1); // Firefox menghitung roda mouse dalam baris
+  zoomBoardAt(e.clientX, e.clientY, gameState.zoomLevel * Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.002))); // ctrlKey = cubitan di touchpad
+  if (gameState.drag && gameState.drag.ghost) moveGhost();
+}, { passive: false });
+
+boardArea.addEventListener('pointerdown', e => {
+  if (!gameState.isPlaying || e.button !== 0 || boardFingers.size > 1 || (gameState.drag && gameState.drag.ghost)) return;
+  boardFingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (boardFingers.size === 2) cancelDrag(); // dua jari mencubit, bukan mengangkat kepingan
+});
+document.addEventListener('pointermove', e => {
+  const finger = boardFingers.get(e.pointerId);
+  if (!finger) return;
+  const before = { ...finger };
+  finger.x = e.clientX;
+  finger.y = e.clientY;
+  if (gameState.drag) return; // jari ini sedang memegang kepingan
+  const other = [...boardFingers.values()].find(f => f !== finger);
+  if (other) {
+    const spread = f => Math.max(1, Math.hypot(f.x - other.x, f.y - other.y));
+    zoomBoardAt((before.x + other.x) / 2, (before.y + other.y) / 2, gameState.zoomLevel * spread(finger) / spread(before));
+  }
+  const share = other ? 2 : 1; // dengan dua jari, papan mengikuti titik tengahnya
+  setBoardView(gameState.zoomLevel, boardView.x + (finger.x - before.x) / share, boardView.y + (finger.y - before.y) / share);
+});
+['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, e => boardFingers.delete(e.pointerId)));
+document.getElementById('btnZoomReset').addEventListener('click', () => setBoardView(1, 0, 0));
+
+// ---------- Jendela Reference: permainan dan waktu tetap berjalan ----------
+const referenceWindow = document.getElementById('referenceWindow');
+let referenceMoved = false; // sudah digeser pemain, jadi tempatnya tidak diatur ulang
+let referenceGrip = null;   // jari yang menggeser, dan titik pegangnya
+
+function setReferenceOpen(open) {
+  referenceWindow.hidden = !open;
+  referenceMoved = false;
+  document.getElementById('btnReference').setAttribute('aria-pressed', open);
+  renderPuzzle();
+}
+
+function placeReference(left, top) {
+  const area = document.getElementById('gameArea');
+  referenceWindow.style.left = Math.max(0, Math.min(left, area.clientWidth - referenceWindow.offsetWidth)) + 'px';
+  referenceWindow.style.top = Math.max(0, Math.min(top, area.clientHeight - referenceWindow.offsetHeight)) + 'px';
+}
+
+document.getElementById('btnReference').addEventListener('click', () => { if (gameState.pieces.length) setReferenceOpen(referenceWindow.hidden); });
+document.getElementById('btnReferenceClose').addEventListener('click', () => {
+  setReferenceOpen(false);
+  document.getElementById('btnReference').focus();
+});
+referenceWindow.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || referenceGrip || e.target.closest('button')) return;
+  referenceGrip = { id: e.pointerId, x: e.clientX - referenceWindow.offsetLeft, y: e.clientY - referenceWindow.offsetTop };
+  referenceWindow.setPointerCapture(e.pointerId);
+});
+referenceWindow.addEventListener('pointermove', e => {
+  if (!referenceGrip || e.pointerId !== referenceGrip.id) return;
+  referenceMoved = true;
+  placeReference(e.clientX - referenceGrip.x, e.clientY - referenceGrip.y);
+});
+referenceWindow.addEventListener('lostpointercapture', () => { referenceGrip = null; });
+
+// ---------- Bayangan dan Pinggir: alat bantu di baris atas, tidak mengubah skor, waktu, atau langkah ----------
+function setGuide(on) {
+  document.getElementById('puzzleBoard').classList.toggle('guided', on);
+  document.getElementById('btnGuide').setAttribute('aria-pressed', on);
+}
+
+// Kepingan lain hanya disembunyikan, jadi urutan tray tidak berubah
+function setEdgesOnly(on) {
+  const tray = document.getElementById('piecesTray');
+  tray.classList.toggle('edges-only', on);
+  document.getElementById('btnEdges').setAttribute('aria-pressed', on);
+  tray.scrollTo(0, 0);
+  markTrayScroll();
+}
+
+// Kalau kepingan tepi di tray habis, Pinggir mati sendiri dan tombolnya redup
+function checkEdges() {
+  const button = document.getElementById('btnEdges');
+  button.disabled = !document.querySelector('#piecesTray .edge');
+  if (button.disabled && isPressed(button)) setEdgesOnly(false);
+}
+function isPressed(button) { return button.getAttribute('aria-pressed') === 'true'; }
+document.getElementById('btnGuide').addEventListener('click', e => { if (gameState.pieces.length) setGuide(!isPressed(e.currentTarget)); });
+document.getElementById('btnEdges').addEventListener('click', e => { if (gameState.pieces.length) setEdgesOnly(!isPressed(e.currentTarget)); });
+
+function handlePieceDoubleClick(piece) {
+  if (piece.state !== 'board') return; // Placed pieces cannot be returned
+  piece.state = 'tray';
+  movePieceElement(piece);
+  saveGame();
+
+  // Smooth fade-in animation when returning to the tray
+  piece.el.style.transition = 'opacity 0.3s ease';
+  piece.el.style.opacity = '0.7';
+  setTimeout(() => {
+    piece.el.style.opacity = '';
+    piece.el.style.transition = '';
+  }, 300);
+}
+
+function addDragListeners(piece) {
+  piece.el.addEventListener('pointerdown', e => handleDragStart(e, piece));
+  piece.el.addEventListener('dblclick', () => handlePieceDoubleClick(piece));
+  // Layar sentuh: tanpa klik tiruan (ketuk dua kali dikenali di handleDragEnd)
+  piece.el.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); });
+}
+document.addEventListener('pointermove', handleDragMove);
+document.addEventListener('pointerup', handleDragEnd);
+document.addEventListener('pointercancel', e => { if (gameState.drag && e.pointerId === gameState.drag.pointerId) cancelDrag(); });
+// Selama kepingan terangkat, browser tidak boleh ikut menggulung
+screens.game.addEventListener('touchmove', e => {
+  if (e.cancelable && gameState.drag && gameState.drag.ghost) e.preventDefault();
+}, { passive: false });
+// Menahan jari tidak membuka menu browser
+screens.game.addEventListener('contextmenu', e => { if (e.pointerType !== 'mouse') e.preventDefault(); });
+
+// Satu seretan pada satu waktu. Kepingan asli tetap di tempatnya (tidak tampak) dan bayangannya mengikuti jari,
+// jadi seretan yang batal cukup menghapus bayangan itu.
+function handleDragStart(e, piece) {
+  if (!gameState.isPlaying || gameState.isPaused || piece.state === 'placed' || e.button !== 0) return;
+  // Jari kedua tidak boleh mengambil kepingan lain, kecuali jari pertama hanya diam di tray (ibu jari yang memegang HP)
+  if (gameState.drag && gameState.drag.ghost && !gameState.drag.mayScroll && !e.isPrimary) return;
+  cancelDrag();
+  const rect = piece.el.getBoundingClientRect();
+  // Jari di tray yang bisa digulung: usap ke atas atau ke bawah menggulung, tahan atau tarik ke samping mengangkat
+  const mayScroll = e.pointerType !== 'mouse' && piece.state === 'tray' && !document.getElementById('piecesTray').classList.contains('no-scroll');
+  gameState.drag = {
+    piece, pointerId: e.pointerId, ghost: null, startX: e.clientX, startY: e.clientY, clientX: e.clientX, clientY: e.clientY, x: 0, y: 0,
+    // titik pegang, sebagai perbandingan dari tengah kepingan
+    gripX: (e.clientX - rect.left) / rect.width - 0.5,
+    gripY: (e.clientY - rect.top) / rect.height - 0.5,
+    mayScroll, startTime: e.timeStamp, holdTimer: mayScroll ? setTimeout(liftPiece, HOLD_TIME) : 0
+  };
+}
+
+function liftPiece() {
+  const drag = gameState.drag;
+  clearTimeout(drag.holdTimer);
+  drag.ghost = drag.piece.el.cloneNode();
+  drag.ghost.getContext('2d').drawImage(drag.piece.el, 0, 0);
+  drag.ghost.classList.add('dragging');
+  Object.assign(drag.ghost.style, { position: 'fixed', zIndex: '1000' });
+  document.body.appendChild(drag.ghost);
+  drag.piece.el.classList.add('lifted');
+  gameState.hasLifted = true;
+  markTrayScroll();
+  if (drag.mayScroll && navigator.vibrate) navigator.vibrate(8); // tanda bahwa kepingan sudah terangkat
+  moveGhost();
+}
+
+function handleDragMove(e) {
+  const drag = gameState.drag;
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  drag.clientX = e.clientX;
+  drag.clientY = e.clientY;
+  const dx = Math.abs(e.clientX - drag.startX), dy = Math.abs(e.clientY - drag.startY);
+  const moved = Math.max(dx, dy) >= DRAG_THRESHOLD;
+  if (drag.mayScroll && moved) {
+    drag.mayScroll = false; // gerakan pertama yang menentukan
+    // Usapan ke atas atau ke bawah: menggulung tray. Waktunya dari jam sentuhan, karena di HP yang sibuk
+    // pengatur waktu bisa lebih dulu mengangkat kepingan daripada usapannya sampai ke sini.
+    if (dx < dy * 1.2 && e.timeStamp - drag.startTime < HOLD_TIME) { cancelDrag(); return; }
+  }
+  if (!drag.ghost) {
+    if (!moved) return;
+    liftPiece();
+  }
+  moveGhost();
+}
+
+// Bayangan sebesar kepingan di papan, dan tetap di bawah jari walaupun papan sedang diperbesar
+function moveGhost() {
+  const drag = gameState.drag, zoom = gameState.zoomLevel;
+  const width = drag.piece.el.width * gameState.scale, height = drag.piece.el.height * gameState.scale;
+  drag.x = drag.clientX - drag.gripX * width * zoom;
+  drag.y = drag.clientY - drag.gripY * height * zoom;
+  Object.assign(drag.ghost.style, { width: width + 'px', height: height + 'px', left: drag.x - width / 2 + 'px', top: drag.y - height / 2 + 'px', transform: `scale(${1.05 * zoom})` });
+}
+
+function cancelDrag() {
+  if (gameState.drag) clearTimeout(gameState.drag.holdTimer);
+  if (gameState.drag && gameState.drag.ghost) {
+    gameState.drag.ghost.remove();
+    gameState.drag.piece.el.classList.remove('lifted');
+  }
+  gameState.drag = null;
+}
+
+function handleDragEnd(e) {
+  const drag = gameState.drag;
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  cancelDrag(); // bayangan dilepas, tempat baru kepingan ditentukan di bawah
+  const piece = drag.piece;
+  if (!drag.ghost) {
+    // Hanya disentuh. Ketuk dua kali di layar sentuh mengembalikan kepingan ke tray (mouse memakai dblclick).
+    if (e.pointerType !== 'mouse') {
+      if (e.timeStamp - piece.lastTap < 300) handlePieceDoubleClick(piece);
+      piece.lastTap = e.timeStamp;
+    }
+    return;
+  }
+  piece.lastTap = 0;
+  const boardRect = document.getElementById('puzzleBoard').getBoundingClientRect();
+  // Di tray, atau di jendela Reference: di bawah jendela itu kepingan tidak akan terlihat
+  const droppedInTray = [document.getElementById('piecesTray'), referenceWindow].some(element => {
+    const rect = element.getBoundingClientRect();
+    return e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+  });
+  piece.fx = (drag.x - boardRect.left) / boardRect.width;
+  piece.fy = (drag.y - boardRect.top) / boardRect.height;
+  if (checkPiecePlacement(piece)) {
+    piece.state = 'placed';
+    gameState.placedPieces++;
+    drawPiece(piece);
+  } else if (droppedInTray) {
+    piece.state = 'tray';
+  } else {
+    piece.state = 'board';
+    [piece.fx, piece.fy] = clampToBoardArea(piece.fx, piece.fy, true);
+  }
+  if (piece.state !== 'tray') {
+    gameState.moves++;
+    showMoves();
+  }
+  movePieceElement(piece);
+  if (gameState.placedPieces === gameState.totalPieces) return completeGame();
+  if (piece.state === 'placed') playSound(FIT_SOUND);
+  saveGame();
+}
+
+// Apakah titik tengah kepingan cukup dekat dengan tempatnya? Kalau ya, posisinya dipaskan.
+function checkPiecePlacement(piece) {
+const { cols, rows, pieceWidth, pieceHeight } = gameState;
+const correctFx = (piece.col + 0.5) / cols;
+const correctFy = (piece.row + 0.5) / rows;
+const distance = Math.hypot((piece.fx - correctFx) * cols * pieceWidth, (piece.fy - correctFy) * rows * pieceHeight);
+const snapThreshold = Math.min(SNAP_THRESHOLD, Math.min(pieceWidth, pieceHeight) * 0.4);
+if (distance >= snapThreshold) return false;
+piece.fx = correctFx;
+piece.fy = correctFy;
+return true;
+}
+// Waktu hanya berjalan saat puzzle siap dimainkan, tidak pause, dan tidak ada dialog. Tidak pernah ada dua sekaligus.
+function startTimer() {
+clearInterval(gameState.timerInterval);
+if (!gameState.isPlaying || gameState.isPaused || document.getElementById('dialogOverlay').classList.contains('active')) return;
+gameState.timerInterval = setInterval(() => {
+gameState.timer++;
+document.getElementById('timerDisplay').textContent = formatTime(gameState.timer);
+}, 1000);
+}
+function completeGame() {
+clearInterval(gameState.timerInterval);
+gameState.isPlaying = false;
+playSound(FINISH_SOUND);
+document.getElementById('finalTime').textContent = formatTime(gameState.timer);
+const level = gameState.selectedLevel;
+const baseSCore = [1000, 2000, 5000, 8000];
+const baseScore = baseSCore[level - 1];
+const timePenalty = Math.floor(gameState.timer / 5);
+const movesPenalty = Math.max(0, gameState.moves - 10);
+let finalScore = baseScore - timePenalty - movesPenalty;
+finalScore = Math.max(Math.floor(baseScore * 0.1), finalScore);
+gameState.score = finalScore; // untuk gambar Share
+
+// Feature: Track per-level leaderboard records with localStorage
+const imageName = gameState.selectedImage.replace(/\.[^.]+$/, '').replace(/^.*[\\\/]/, '');
+const currentTime = gameState.timer;
+let history = getLevelHistory(imageName, level);
+const prevFastest = history.length ? Math.min(...history.map(h => h.time)) : null;
+
+history.push({ time: currentTime, score: finalScore });
+history.sort((a, b) => a.time - b.time); // Sort fastest first
+history = history.slice(0, 10); // Keep up to 10 records
+saveLevelHistory(imageName, level, history);
+// Sudah selesai, tidak ada lagi yang dilanjutkan. Simpanan dari tab lain dibiarkan.
+if (ownSave && ownSave === storedSave() && PAINTINGS.includes(gameState.painting)) localStorage.removeItem(SAVE_KEY);
+
+const isNewRecord = prevFastest === null || currentTime < prevFastest;
+const bestTimeDisplayValue = history[0].time;
+
+const { painting, cols, rows } = gameState;
+document.getElementById('finishImage').src = gameState.selectedImageUrl;
+document.getElementById('finishImage').alt = painting.title;
+document.getElementById('finishTitle').textContent = painting.title;
+document.getElementById('finishArtist').textContent = painting.artist;
+document.getElementById('finishNumbers').textContent = [...(isNewRecord ? [] : [t('best', { time: formatTime(bestTimeDisplayValue) })]),
+  t('level' + level), t('pieces', { n: cols * rows }), t('moves', { n: gameState.moves }), t('points', { n: finalScore })].join(', ');
+document.getElementById('recordLabel').textContent = !isNewRecord ? '' : prevFastest === null ? t('firstFinish') : t('newBest');
+document.getElementById('btnNextPainting').textContent = t('next', { title: nextPainting().title });
+
+setTimeout(() => {
+  showScreen('completion');
+  layoutFinish();
+  document.getElementById('btnNextPainting').focus({ preventScroll: true });
+}, 500);
+}
+
+// Lukisan sesudah yang sekarang. Setelah yang terakhir, dan setelah foto sendiri, kembali ke yang pertama.
+function nextPainting() {
+  return PAINTINGS[(PAINTINGS.findIndex(p => p.id === gameState.selectedImage) + 1) % PAINTINGS.length];
+}
+
+// Lukisan sebesar mungkin, dengan sisa ruang untuk bingkai, keterangan, dan semua tombol
+function layoutFinish() {
+  if (!screens.completion.classList.contains('active')) return;
+  const { painting, cols, rows } = gameState, low = window.innerHeight <= 500;
+  const plate = document.querySelector('.finish-plate').offsetHeight;
+  const roomWidth = sideTray.matches ? window.innerWidth * (low ? 0.5 : 0.62) - 60 : window.innerWidth - 82;
+  const roomHeight = sideTray.matches ? window.innerHeight - (low ? 66 : 130) : Math.max(150, window.innerHeight - plate - 112);
+  const scale = Math.min(roomWidth / painting.w, roomHeight / painting.h);
+  const width = Math.round(painting.w * scale), height = Math.round(painting.h * scale);
+  document.getElementById('finishImage').style.width = width + 'px';
+  document.getElementById('finishImage').style.height = height + 'px';
+  drawCuts(document.getElementById('finishCuts'), width, height, cols, rows);
+}
+window.addEventListener('resize', layoutFinish);
+// Gambar untuk dibagikan: lukisan dalam bingkai di bawah lampu, dengan warna tema yang sedang dipakai.
+// Teks terkecil 44px, supaya tetap terbaca saat gambarnya tampil kecil di layar HP.
+function createShareImage() {
+  const { painting, img } = gameState;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const style = getComputedStyle(screens.completion), color = name => style.getPropertyValue(name).trim();
+  ctx.fillStyle = color('--band');
+  ctx.fillRect(0, 0, 1080, 1350);
+  const lamp = ctx.createRadialGradient(540, 330, 0, 540, 330, 900);
+  lamp.addColorStop(0, color('--lamp'));
+  lamp.addColorStop(1, color('--lamp').replace(/[\d.]+\)$/, '0)')); // warna yang sama, tembus pandang
+  ctx.fillStyle = lamp;
+  ctx.fillRect(0, 0, 1080, 1350);
+
+  const scale = Math.min(840 / img.width, 800 / img.height), width = img.width * scale, height = img.height * scale;
+  const left = (1080 - width) / 2, top = 88 + (800 - height) / 2;
+  const box = (margin, fill) => { ctx.fillStyle = fill; ctx.fillRect(left - margin, top - margin, width + 2 * margin, height + 2 * margin); };
+  ctx.shadowColor = 'rgba(0,0,0,.34)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetY = 22;
+  box(38, color('--frame'));
+  ctx.shadowColor = 'transparent';
+  box(22, '#FBF8F0');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, left, top, width, height);
+
+  // Tulis satu teks, dikecilkan sampai muat di lebar room. Hasilnya lebar teks itu.
+  const write = (text, x, y, weight, size, fill, room = 916) => {
+    const setSize = () => { ctx.font = `${weight.replace('*', size + 'px')}, system-ui, sans-serif`; return ctx.measureText(text).width; };
+    while (setSize() > room && size > 44) size--;
+    ctx.fillStyle = color(fill);
+    ctx.fillText(text, x, y);
+    return ctx.measureText(text).width;
+  };
+  ctx.textAlign = 'right';
+  const timeWidth = write(document.getElementById('finalTime').textContent, 998, 1092, '700 * Inter', 112, '--paper', 440);
+  const scoreWidth = write(t('points', { n: gameState.score }), 998, 1290, '700 * Inter', 54, '--hi');
+  ctx.textAlign = 'left';
+  write(painting.title, 82, 1066, '700 * Manrope', 68, '--paper', 916 - timeWidth - 40);
+  write(painting.artist, 82, 1126, '400 * Inter', 44, '--soft');
+  write(t('level' + gameState.selectedLevel), 82, 1230, '600 * Inter', 46, '--paper');
+  write(`${t('pieces', { n: gameState.totalPieces })}, ${t('moves', { n: gameState.moves })}`, 82, 1290, '400 * Inter', 46, '--paper', 916 - scoreWidth - 40);
+  return canvas;
+}
+
+// ---------- Jendela Share ----------
+const shareDialog = document.getElementById('shareDialog');
+let shareData = null; // gambar dan teks untuk menu berbagi milik HP
+
+async function openShareDialog() {
+  await document.fonts.ready;
+  const canvas = createShareImage();
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  if (shareDialog.open || !screens.completion.classList.contains('active')) return; // ditekan dua kali, atau pemain sudah pergi
+  const { painting, selectedLevel } = gameState;
+  const name = painting.id.startsWith('custom_') ? t('myOwnPhoto') : painting.title;
+  const text = t('shareText', { name, level: t('level' + selectedLevel), time: document.getElementById('finalTime').textContent }) + (GAME_URL && ' ' + GAME_URL);
+  shareData = { files: [new File([blob], painting.title + '.png', { type: 'image/png' })], text };
+  const url = URL.createObjectURL(blob);
+  document.getElementById('sharePreview').src = url;
+  document.getElementById('sharePreview').alt = t('sharePreview', { title: painting.title });
+  document.getElementById('shareSave').href = url;
+  document.getElementById('shareSave').download = painting.title + '.png';
+  document.getElementById('shareWhatsApp').href = 'https://wa.me/?text=' + encodeURIComponent(text);
+  document.getElementById('shareX').href = 'https://x.com/intent/post?text=' + encodeURIComponent(text);
+  document.getElementById('shareFacebook').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(GAME_URL);
+  document.getElementById('shareFacebook').classList.toggle('hidden', !GAME_URL);
+  document.getElementById('btnSharePicture').classList.toggle('hidden', !(navigator.canShare && navigator.canShare({ files: shareData.files })));
+  shareDialog.showModal();
+}
+
+// Buka menu berbagi milik HP. Menutup menu itu bukan kesalahan. Kalau menunya diblokir (misalnya di dalam bingkai
+// itch.io), tombolnya disembunyikan dan pilihan lain tetap bisa dipakai.
+async function sharePicture() {
+  try {
+    await navigator.share(shareData);
+  } catch (err) {
+    if (err.name === 'AbortError' || err.name === 'InvalidStateError') return; // InvalidStateError: menunya sudah terbuka
+    document.getElementById('btnSharePicture').classList.add('hidden');
+    document.getElementById('shareSave').focus();
+  }
+}
+document.getElementById('btnSharePicture').addEventListener('click', sharePicture);
+document.getElementById('btnShareClose').addEventListener('click', () => shareDialog.close());
+shareDialog.addEventListener('click', e => { if (e.target === shareDialog) shareDialog.close(); }); // area gelap di sekelilingnya
+shareDialog.addEventListener('close', () => {
+  const url = document.getElementById('shareSave').href;
+  setTimeout(() => URL.revokeObjectURL(url), 2000); // beri waktu kalau gambarnya sedang disimpan
+});
+
+async function handleRestartClick() {
+  if (await showDialog({title: t('restartAsk'), message: t('startOver'), confirmText: t('restart'), cancelText: t('cancel')})) {
+    startGame();
+  }
+}
+async function handleQuitClick() {
+  const kept = keepGame();
+  const message = !PAINTINGS.includes(gameState.painting) ? t('photoNotSaved') : kept ? t('progressKept') : t('progressLost');
+  if (await showDialog({title: t('quitAsk'), message, confirmText: t('quit'), cancelText: t('cancel')})) {
+    resetGameState();
+    showScreen('imageSelection');
+  }
+}
+const recordsDialog = document.getElementById('recordsDialog');
+document.getElementById('btnPause').addEventListener('click', pauseGame);
+document.getElementById('btnResume').addEventListener('click', resumeGame);
+document.getElementById('btnPauseRestart').addEventListener('click', handleRestartClick);
+document.getElementById('btnPauseQuit').addEventListener('click', handleQuitClick);
+document.getElementById('btnPauseRecords').addEventListener('click', () => { renderRecordsPanel(); recordsDialog.showModal(); });
+document.getElementById('btnRecordsDone').addEventListener('click', () => recordsDialog.close());
+recordsDialog.addEventListener('click', e => { if (e.target === recordsDialog) recordsDialog.close(); }); // area gelap di sekelilingnya
+document.getElementById('btnNextPainting').addEventListener('click', async () => { if (await mayStart(nextPainting())) { selectPainting(nextPainting()); startGame(); } });
+document.getElementById('btnPlayAgain').addEventListener('click', async () => { if (await mayStart(gameState.painting)) startGame(); });
+document.getElementById('btnShareDownload').addEventListener('click', openShareDialog);
+document.getElementById('btnNewGame').addEventListener('click', () => { showScreen('imageSelection'); });
+
+// Dialog function
+function showDialog({title, message, confirmText = t('ok'), cancelText = null}) {
+  return new Promise((resolve) => {
+    const opener = document.activeElement;
+    const overlay = document.getElementById('dialogOverlay');
+    if (!overlay) return resolve(true);
+    const titleEl = overlay.querySelector('#dialogTitle');
+    const messageEl = overlay.querySelector('#dialogMessage');
+    const actionsEl = overlay.querySelector('#dialogActions');
+    titleEl.textContent = title;
+    messageEl.textContent = message;
+    actionsEl.innerHTML = '';
+    const behind = [homeScreen, screens.completion, document.getElementById('pauseOverlay')]; // tidak terjangkau keyboard selama dialog terbuka
+    behind.forEach(screen => { screen.inert = true; });
+    const close = answer => {
+      behind.forEach(screen => { screen.inert = false; });
+      overlay.classList.remove('active');
+      startTimer(); // lanjut hanya kalau permainan memang sedang berjalan
+      if (opener) opener.focus();
+      resolve(answer);
+    };
+    if (cancelText) {
+      const cancelBtn = document.createElement('button');
+      cancelBtn.className = 'btn-dialog cancel';
+      cancelBtn.textContent = cancelText;
+      cancelBtn.addEventListener('click', () => close(false));
+      actionsEl.appendChild(cancelBtn);
+    }
+    const confirmBtn = document.createElement('button');
+    confirmBtn.className = 'btn-dialog confirm';
+    confirmBtn.textContent = confirmText;
+    confirmBtn.addEventListener('click', () => close(true));
+    actionsEl.appendChild(confirmBtn);
+    overlay.classList.add('active');
+    clearInterval(gameState.timerInterval);
+    cancelDrag();
+    if (cancelText) {
+      overlay.querySelector('.btn-dialog.cancel').focus();
+    } else {
+      confirmBtn.focus();
+    }
+  });
+}
+// Escape = tombol pertama di dialog: Batal, atau OK kalau hanya itu yang ada. Tanpa dialog, Escape menutup menu Pause.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || themeDialog.open || recordsDialog.open) return;
+  if (document.getElementById('dialogOverlay').classList.contains('active')) {
+    e.preventDefault();
+    document.querySelector('#dialogActions button').click();
+  } else if (gameState.isPaused) resumeGame();
+});
+</script>
+<div id="dialogOverlay">
+  <div class="dialog-content">
+    <h3 id="dialogTitle"></h3>
+    <p id="dialogMessage"></p>
+    <div class="dialog-actions" id="dialogActions"></div>
+  </div>
+</div>
+</body>
+</html>
